@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Raw{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-actions">
+    <a href="javascript:history.back()" class="btn btn-outline">← 뒤로</a>
+  </div>
+  <h1 class="wiki-content" style="font-size:1.4rem">{{ title }}</h1>
+  <div class="page-meta" style="margin-top:6px">
+    <span style="font-size:0.8rem;color:var(--dim-2)">📁 raw/{{ filepath }}</span>
+  </div>
+</div>
+<div class="wiki-content">
+  {{ html | safe }}
+</div>
+{% endblock %}

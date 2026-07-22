@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}의학서적 검색{% if q %} — {{ q }}{% endif %}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1 style="font-size:1.5rem">📚 의학서적 전문 검색</h1>
+  {% if stats %}
+  <p style="color:var(--dim-mid);font-size:0.85rem;margin-top:4px">
+    인덱싱된 서적: {{ stats.books|length }}권 · {{ '{:,}'.format(stats.chunks) }}청크
+  </p>
+  {% endif %}
+</div>
+
+<!-- 검색 폼 -->
+<form method="get" action="/search/books" style="margin:20px 0 10px">
+  <div style="display:flex;gap:10px;align-items:center">
+    <input id="book-q" name="q" value="{{ q }}" placeholder="검색어 입력 (예: aortic dissection, sepsis, MI)" style="
+      flex:1;padding:11px 16px;border-radius:8px;border:1.5px solid var(--hairline-strong);
+      font-size:1rem;font-family:var(--font);outline:none;
+    " onfocus="this.style.borderColor='var(--medical)'" onblur="this.style.borderColor='var(--hairline-strong)'">
+    <select name="book" style="
+      padding:11px 12px;border-radius:8px;border:1.5px solid var(--hairline-strong);
+      font-family:var(--font);font-size:0.88rem;background:var(--surface);outline:none;
+    ">
+      <option value="">전체 서적</option>
+      {% if stats %}
+      {% for b in stats.books %}
+      <option value="{{ b }}" {% if book_f == b %}selected{% endif %}>
+        {{ b[:50] }}{% if b|length > 50 %}…{% endif %}
+      </option>
+      {% endfor %}
+      {% endif %}
+    </select>
+    <button type="submit" style="
+      padding:11px 24px;background:var(--medical);color:#fff;border:none;
+      border-radius:8px;font-size:0.95rem;font-weight:700;cursor:pointer;
+      font-family:var(--font);
+    ">검색</button>
+  </div>
+</form>
+
+<!-- 클로드검색: 의학서적 검색이 안 되거나 챕터가 안 열릴 때 인터넷에서 찾아 정리 -->
+<div style="display:flex;justify-content:flex-end;margin-bottom:20px">
+  <button type="button" onclick="goClaudeSearch()" style="
+    display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
+    background:var(--surface);color:var(--medical);border:1.5px solid var(--medical);border-radius:8px;
+    font-size:0.85rem;font-weight:700;cursor:pointer;font-family:var(--font);
+    transition:background 0.12s;
+  " onmouseover="this.style.background='var(--medical-tint)'" onmouseout="this.style.background='var(--surface)'">
+    🌐 클로드검색 — 서적에 없으면 인터넷에서 찾아 정리
+  </button>
+</div>
+<script>
+function goClaudeSearch() {
+  const q = document.getElementById('book-q').value.trim();
+  if (!q) { alert('검색어를 먼저 입력하세요.'); return; }
+  location.href = '/books/websearch?q=' + encodeURIComponent(q);
+}
+</script>
+
+<!-- 검색어 확장 표시 -->
+{% if q and terms %}
+<div style="margin-bottom:16px;padding:10px 16px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--hairline);font-size:0.85rem;color:var(--dim)">
+  🌐 크로스 언어 확장 —
+  <span style="color:var(--medical);font-weight:600">EN: {{ terms.en }}</span>
+  &nbsp;|&nbsp;
+  <span style="color:var(--finance);font-weight:600">KO: {{ terms.ko }}</span>
+</div>
+{% endif %}
+
+<!-- 위키 페이지 크로스 결과 -->
+{% if wiki_results %}
+<div style="margin-bottom:20px">
+  <h2 style="font-size:0.95rem;font-weight:700;color:var(--ink-soft);margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid var(--finance-tint)">
+    📝 관련 위키 페이지 (한글)
+  </h2>
+  {% for r in wiki_results %}
+  <a href="/wiki/{{ r.slug }}" style="
+    display:flex;align-items:center;gap:10px;padding:9px 14px;
+    background:var(--surface);border-radius:8px;border:1px solid var(--hairline);
+    margin-bottom:6px;text-decoration:none;color:inherit;transition:border-color 0.12s
+  " onmouseover="this.style.borderColor='var(--finance)'" onmouseout="this.style.borderColor='var(--hairline)'">
+    <span class="domain-badge {{ r.domain }}" style="font-size:0.72rem;flex-shrink:0">
+      {% if r.domain == 'medical' %}🏥{% else %}📈{% endif %}
+    </span>
+    <strong style="font-size:0.88rem">{{ r.title }}</strong>
+    {% if r.snippet %}<span style="font-size:0.82rem;color:var(--dim-mid);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">— {{ r.snippet }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- 결과 없는 경우 -->
+{% if q and not results %}
+<div style="padding:40px 0;text-align:center;color:var(--dim-2)">
+  <div style="font-size:2rem;margin-bottom:12px">🔍</div>
+  <p style="font-size:1rem">"<strong>{{ q }}</strong>" 서적 검색 결과가 없습니다.</p>
+  <p style="font-size:0.88rem;margin-top:8px">영문/한글 의학용어 모두 지원됩니다. 위쪽 "🌐 클로드검색" 버튼으로 인터넷에서 찾아볼 수도 있습니다.</p>
+</div>
+{% endif %}
+
+<!-- 서적 결과 -->
+{% if results %}
+<h2 style="font-size:0.95rem;font-weight:700;color:var(--ink-soft);margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid var(--medical-tint)">
+  📚 의학서적 챕터
+</h2>
+<div style="margin-bottom:12px;color:var(--dim);font-size:0.9rem">
+  <strong style="color:var(--ink)">{{ results|length }}</strong>개 챕터에서 발견
+  {% if book_f %} — <span style="color:var(--medical)">{{ book_f[:40] }}</span>{% endif %}
+</div>
+
+{% for r in results %}
+<div style="
+  background:var(--surface);border-radius:10px;padding:18px 20px;
+  border:1.5px solid var(--hairline);margin-bottom:12px;
+">
+  <!-- 책 + 챕터 + 요약 버튼 -->
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+    <span style="
+      font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:10px;
+      background:var(--medical-tint);color:var(--medical);white-space:nowrap;flex-shrink:0;
+    ">📖 {{ r.book[:35] }}{% if r.book|length > 35 %}…{% endif %}</span>
+    <span style="font-size:0.88rem;font-weight:600;color:var(--ink);flex:1">{{ r.chapter_title or r.chapter }}</span>
+    <a href="/books/chapter?book={{ r.book | urlencode }}&chapter={{ r.chapter | urlencode }}&q={{ q | urlencode }}"
+       style="
+      display:inline-flex;align-items:center;gap:5px;padding:5px 14px;
+      background:var(--medical);color:#fff;border-radius:6px;font-size:0.8rem;
+      font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0;
+      transition:background 0.12s;
+    " onmouseover="this.style.background='var(--medical-dark)'" onmouseout="this.style.background='var(--medical)'">
+      ✨ AI 요약 · PDF
+    </a>
+  </div>
+
+  <!-- 스니펫들 -->
+  {% for snippet in r.snippets %}
+  <p style="
+    font-size:0.88rem;line-height:1.65;color:var(--ink-soft);margin:0 0 8px;
+    padding:8px 12px;background:var(--surface-alt);border-radius:6px;
+    border-left:3px solid var(--accent-border);
+  ">{{ snippet | safe }}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- 인덱스 없음 -->
+{% if not stats %}
+<div style="background:var(--warning-tint);border:1px solid var(--warning-border);border-radius:8px;padding:20px;margin-top:20px">
+  <strong>⚠️ 인덱스가 없습니다.</strong><br>
+  <code style="font-size:0.88rem">python3 tools/build_book_index.py</code> 를 실행해 인덱스를 빌드하세요.
+</div>
+{% endif %}
+
+<style>
+  mark { background:var(--mark-bg); color:var(--ink); border-radius:2px; padding:0 2px; font-weight:600; }
+</style>
+{% endblock %}

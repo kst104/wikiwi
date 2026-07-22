@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Dr.K's Wiki 홈{% endblock %}
+{% block content %}
+<div style="margin-bottom:28px;">
+  <h1 style="font-size:1.9rem;font-weight:800;color:var(--ink);margin-bottom:6px;">Dr.K's Wiki</h1>
+  <p style="color:var(--dim-mid);font-size:0.95rem;">개인 의학·금융 지식 베이스</p>
+</div>
+
+<div class="home-grid">
+  <div class="domain-card medical">
+    <div class="domain-card-title">🏥 의학</div>
+    <div class="domain-card-count">{{ counts.get('medical', 0) }}</div>
+    <div class="domain-card-label">페이지</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/wiki/medical/index" class="btn btn-medical" style="font-size:0.82rem;padding:5px 14px;">홈 보기</a>
+      <a href="/new?domain=medical" class="btn btn-outline" style="font-size:0.82rem;padding:5px 14px;">+ 새 페이지</a>
+    </div>
+  </div>
+  <div class="domain-card finance">
+    <div class="domain-card-title">📈 주식·금융</div>
+    <div class="domain-card-count">{{ counts.get('finance', 0) }}</div>
+    <div class="domain-card-label">페이지</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/wiki/finance/index" class="btn btn-finance" style="font-size:0.82rem;padding:5px 14px;">홈 보기</a>
+      <a href="/new?domain=finance" class="btn btn-outline" style="font-size:0.82rem;padding:5px 14px;">+ 새 페이지</a>
+    </div>
+  </div>
+</div>
+
+{% if recent %}
+<div class="card">
+  <div class="card-title">최근 본 페이지</div>
+  {% for r in recent %}
+  <a href="/wiki/{{ r.slug }}" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);padding:7px 0;border-bottom:1px solid var(--surface-alt);">
+    <span style="width:8px;height:8px;border-radius:50%;background:{% if r.domain=='medical' %}var(--medical){% else %}var(--finance){% endif %};flex-shrink:0;"></span>
+    <span style="font-weight:600;font-size:0.93rem;">{{ r.title }}</span>
+    <span style="margin-left:auto;font-size:0.76rem;color:var(--dim-2);">{{ r.slug }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-title">빠른 링크</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="/wiki/medical/emergency/sepsis" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">패혈증</a>
+    <a href="/wiki/medical/protocols/acs" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">ACS 프로토콜</a>
+    <a href="/wiki/medical/drugs/amiodarone" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">Amiodarone</a>
+    <a href="/wiki/finance/stocks/samsung" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">삼성전자</a>
+    <a href="/wiki/finance/analysis/value-investing" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">가치투자</a>
+  </div>
+</div>
+
+<div class="card" style="background:var(--surface-alt);border-style:dashed;">
+  <div class="card-title" style="color:var(--dim-mid);">사용 팁</div>
+  <ul style="font-size:0.88rem;color:var(--dim);line-height:1.9;padding-left:20px;">
+    <li>상단 검색창으로 전체 페이지 검색 가능</li>
+    <li>마크다운에서 <code style="background:var(--hairline-strong);padding:1px 5px;border-radius:3px;">[[페이지명]]</code> 으로 위키 내 페이지 링크</li>
+    <li>페이지 상단 YAML frontmatter로 태그·날짜 지정 가능</li>
+    <li>편집 화면에서 미리보기 탭으로 렌더링 확인 가능</li>
+  </ul>
+</div>
+{% endblock %}

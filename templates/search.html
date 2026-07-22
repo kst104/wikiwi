@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{% if q %}검색: {{ q }}{% else %}검색{% endif %} — Dr.K's Wiki{% endblock %}
+{% block content %}
+
+<div style="margin-bottom:24px">
+  <h1 style="font-size:1.5rem;font-weight:800;color:var(--ink);margin-bottom:16px">🔍 통합 검색</h1>
+  <form action="/search" method="get" style="display:flex;gap:10px;max-width:520px">
+    <input type="text" name="q" class="form-input" value="{{ q }}"
+           placeholder="한글 또는 영문 의학·금융 용어…" style="flex:1">
+    <button type="submit" class="btn btn-medical">검색</button>
+  </form>
+</div>
+
+{% if q %}
+
+<!-- 검색어 확장 표시 -->
+{% if terms %}
+<div style="margin-bottom:16px;padding:10px 16px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--hairline);font-size:0.85rem;color:var(--dim)">
+  🌐 크로스 언어 확장 —
+  <span style="color:var(--medical);font-weight:600">EN: {{ terms.en }}</span>
+  &nbsp;|&nbsp;
+  <span style="color:var(--finance);font-weight:600">KO: {{ terms.ko }}</span>
+</div>
+{% endif %}
+
+{% set total = results|length + (book_results|length if book_results else 0) %}
+<div style="margin-bottom:16px;color:var(--dim-mid);font-size:0.9rem">
+  "<strong style="color:var(--ink)">{{ q }}</strong>" — 위키 {{ results|length }}건 · 서적 {{ book_results|length if book_results else 0 }}챕터
+</div>
+
+<!-- ① 위키 페이지 결과 -->
+{% if results %}
+<h2 style="font-size:1rem;font-weight:700;color:var(--ink-soft);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--hairline)">
+  📝 위키 페이지
+</h2>
+<div class="card" style="padding:0 24px;margin-bottom:24px">
+  {% for r in results %}
+  <div class="search-result">
+    <div class="search-result-title">
+      <a href="/wiki/{{ r.slug }}">{{ r.title }}</a>
+      <span class="domain-badge {{ r.domain }}" style="font-size:0.73rem">
+        {% if r.domain == 'medical' %}🏥 의학{% elif r.domain == 'finance' %}📈 금융{% else %}{{ r.domain }}{% endif %}
+      </span>
+    </div>
+    <div class="search-result-slug">{{ r.slug }}</div>
+    {% if r.snippet %}<div class="search-result-snippet">…{{ r.snippet }}…</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- ② 의학서적 결과 (상위 10) -->
+{% if book_results %}
+<h2 style="font-size:1rem;font-weight:700;color:var(--ink-soft);margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid var(--hairline)">
+  📚 의학서적
+  <a href="/search/books?q={{ q | urlencode }}" style="font-size:0.8rem;font-weight:400;color:var(--medical);margin-left:12px">전체 보기 →</a>
+</h2>
+<div style="margin-bottom:24px">
+  {% for r in book_results %}
+  <div style="background:var(--surface);border-radius:10px;padding:14px 18px;border:1.5px solid var(--hairline);margin-bottom:8px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+      <span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--medical-tint);color:var(--medical);flex-shrink:0">
+        📖 {{ r.book[:40] }}{% if r.book|length > 40 %}…{% endif %}
+      </span>
+      <span style="font-size:0.85rem;font-weight:600;color:var(--ink);flex:1">{{ r.chapter_title or r.chapter }}</span>
+      <a href="/books/chapter?book={{ r.book | urlencode }}&chapter={{ r.chapter | urlencode }}&q={{ q | urlencode }}"
+         style="font-size:0.78rem;font-weight:700;padding:4px 12px;background:var(--medical);color:#fff;border-radius:6px;text-decoration:none;flex-shrink:0">
+        ✨ AI 요약
+      </a>
+    </div>
+    {% if r.snippets %}
+    <p style="font-size:0.85rem;color:var(--dim);margin:0;line-height:1.6;padding:6px 10px;background:var(--surface-alt);border-radius:5px;border-left:3px solid var(--accent-border)">
+      {{ r.snippets[0] | safe }}
+    </p>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not results and not book_results %}
+<div class="card" style="text-align:center;padding:48px;color:var(--dim-2)">
+  <div style="font-size:2rem;margin-bottom:12px">🔍</div>
+  <div style="font-size:0.95rem">검색 결과가 없습니다.</div>
+  <div style="font-size:0.85rem;margin-top:8px">다른 검색어를 시도해보세요.</div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="card" style="text-align:center;padding:48px;color:var(--dim-2)">
+  <div style="font-size:2rem;margin-bottom:12px">🔍</div>
+  <div style="font-size:0.95rem">한글 또는 영문으로 검색하세요</div>
+  <div style="font-size:0.85rem;margin-top:8px;color:var(--dim-2)">예: 패혈증 · sepsis · 심근경색 · aortic dissection</div>
+</div>
+{% endif %}
+
+<style>mark { background:var(--mark-bg); color:var(--ink); border-radius:2px; padding:0 2px; font-weight:600; }</style>
+{% endblock %}

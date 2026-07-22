@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}테크다이제스트 — Raw{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 style="font-size:1.6rem">📰 테크다이제스트</h1>
+  <p style="color:var(--dim-mid);margin-top:6px;font-size:0.9rem">~/llm-wiki/raw/tech-digest · {{ entries|length }}일치</p>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:8px;margin-top:20px">
+  {% for e in entries %}
+  <div style="
+    display:flex;align-items:center;gap:16px;background:var(--surface);
+    border-radius:10px;padding:14px 20px;border:1.5px solid var(--hairline);
+  ">
+    <span style="font-size:1rem;font-weight:700;color:var(--ink);min-width:110px">{{ e.date }}</span>
+    <div style="display:flex;gap:10px">
+      <a href="{{ e.md_url }}" style="
+        display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+        border-radius:7px;text-decoration:none;font-size:0.85rem;font-weight:600;
+        background:var(--medical-tint);color:var(--medical);transition:background 0.12s;
+      " onmouseover="this.style.background='var(--accent-border)'" onmouseout="this.style.background='var(--medical-tint)'">
+        📝 MD 보기
+      </a>
+      {% if e.pdf_url %}
+      <a href="{{ e.pdf_url }}" target="_blank" style="
+        display:inline-flex;align-items:center;gap:6px;padding:6px 14px;
+        border-radius:7px;text-decoration:none;font-size:0.85rem;font-weight:600;
+        background:var(--danger-tint);color:var(--danger);transition:background 0.12s;
+      " onmouseover="this.style.background='var(--danger-tint)'" onmouseout="this.style.background='var(--danger-tint)'">
+        📄 PDF
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if not entries %}
+  <p style="color:var(--dim-2);font-size:0.9rem">tech-digest 파일이 없습니다.</p>
+  {% endif %}
+</div>
+{% endblock %}

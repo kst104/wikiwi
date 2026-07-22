@@ -1,0 +1,21 @@
+# Local Python environments and caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local runtime state
+.env
+.data/
+data/*.db
+data/*.log
+data/*.err
+data/organize_state.json
+data/recent.json
+
+# OS/editor files
+.DS_Store
+.vscode/
+
+# Local generated exports
+*.tmp

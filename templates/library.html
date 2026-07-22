@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}AI 요약 라이브러리 — Dr.K's Wiki{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="wiki-content" style="margin-bottom:6px;">📚 AI 요약 라이브러리</h1>
+  <div class="page-meta">
+    <span class="domain-badge medical">의학</span>
+    <span class="page-date">마지막 자동 정리: {{ last_run }}</span>
+  </div>
+</div>
+
+<!-- 수동 정리 버튼 -->
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:28px;">
+  <button class="btn btn-medical" id="organizeBtn" onclick="runOrganize()">🗂️ 지금 정리하기</button>
+  <span id="organizeStatus" style="font-size:0.88rem;color:var(--dim-mid);"></span>
+</div>
+
+<!-- 탭 -->
+<div style="display:flex;gap:4px;border-bottom:2px solid var(--hairline);margin-bottom:24px;" id="tab-bar">
+  <button class="tab-btn active" data-tab="summaries" onclick="switchTab('summaries')">🏥 의학서 AI 요약 ({{ summaries|length }}건)</button>
+  <button class="tab-btn" data-tab="weekly" onclick="switchTab('weekly')">📅 주간 정리 ({{ weekly_pages|length }}건)</button>
+</div>
+
+<!-- 의학서 AI 요약 탭 -->
+<div id="tab-summaries">
+  {% if summaries %}
+    {% set books = {} %}
+    {% for s in summaries %}
+      {% if s.short_book not in books %}{% set _ = books.update({s.short_book: []}) %}{% endif %}
+    {% endfor %}
+
+    <!-- 책 필터 -->
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;" id="book-filter">
+      <button class="filter-chip active" data-book="all" onclick="filterBook('all')">전체</button>
+      {% set seen_books = [] %}
+      {% for s in summaries %}
+        {% if s.short_book not in seen_books %}
+          {% set _ = seen_books.append(s.short_book) %}
+          <button class="filter-chip" data-book="{{ s.short_book|e }}" onclick="filterBook('{{ s.short_book|e }}')">
+            {{ s.short_book[:30] }}
+          </button>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;font-size:0.9rem;" id="summary-table">
+      <thead>
+        <tr style="background:var(--bg);border-bottom:2px solid var(--hairline);">
+          <th style="padding:10px 12px;text-align:left;font-weight:700;">책 이름</th>
+          <th style="padding:10px 12px;text-align:left;font-weight:700;">챕터</th>
+          <th style="padding:10px 12px;text-align:left;font-weight:700;">제목</th>
+          <th style="padding:10px 12px;text-align:center;font-weight:700;">날짜</th>
+          <th style="padding:10px 12px;text-align:center;font-weight:700;">보기</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in summaries %}
+        <tr class="summary-row" data-book="{{ s.short_book|e }}"
+            style="border-bottom:1px solid var(--hairline);transition:background 0.1s;"
+            onmouseover="this.style.background='var(--surface-alt)'" onmouseout="this.style.background=''">
+          <td style="padding:9px 12px;color:var(--dim-mid);font-size:0.82rem;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            {{ s.short_book }}
+          </td>
+          <td style="padding:9px 12px;font-size:0.82rem;color:var(--dim-2);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            {{ s.chapter }}
+          </td>
+          <td style="padding:9px 12px;font-weight:600;color:var(--ink);">
+            <a href="{{ s.view_url }}" style="color:inherit;text-decoration:none;">{{ s.title }}</a>
+          </td>
+          <td style="padding:9px 12px;text-align:center;color:var(--dim-mid);font-size:0.82rem;white-space:nowrap;">
+            {{ s.date }}
+          </td>
+          <td style="padding:9px 12px;text-align:center;">
+            <a href="{{ s.view_url }}" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;">요약</a>
+            {% if s.pdf_url %}
+            <a href="{{ s.pdf_url }}" target="_blank" class="btn btn-medical" style="padding:4px 10px;font-size:0.8rem;">PDF</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div style="text-align:center;padding:60px 0;color:var(--dim-2);">
+      <div style="font-size:3rem;margin-bottom:16px;">📭</div>
+      <p>아직 생성된 AI 요약이 없습니다.</p>
+      <p style="font-size:0.88rem;margin-top:8px;">의학서적 검색 후 「AI 요약」 버튼을 눌러 요약을 생성해 보세요.</p>
+      <a href="/search/books" class="btn btn-medical" style="margin-top:16px;display:inline-flex;">🔍 의학서적 검색</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- 주간 정리 탭 -->
+<div id="tab-weekly" style="display:none;">
+  {% if weekly_pages %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+      {% for w in weekly_pages %}
+      <a href="/wiki/{{ w.slug }}"
+         style="display:block;padding:16px;background:var(--surface);border:1.5px solid var(--hairline);border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600;font-size:0.95rem;transition:box-shadow 0.15s;"
+         onmouseover="this.style.boxShadow='0 2px 10px rgba(0,0,0,0.08)'"
+         onmouseout="this.style.boxShadow=''">
+        📅 {{ w.title }}
+      </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div style="text-align:center;padding:60px 0;color:var(--dim-2);">
+      <div style="font-size:3rem;margin-bottom:16px;">📭</div>
+      <p>아직 주간 정리 페이지가 없습니다.</p>
+      <p style="font-size:0.88rem;margin-top:8px;">「지금 정리하기」 버튼을 눌러 첫 주간 정리를 생성해 보세요.</p>
+    </div>
+  {% endif %}
+</div>
+
+<style>
+.tab-btn {
+  padding: 8px 18px; border: none; background: none; font-family: var(--font);
+  font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--dim-mid);
+  border-bottom: 3px solid transparent; margin-bottom: -2px;
+  transition: color 0.15s, border-color 0.15s;
+}
+.tab-btn.active { color: var(--medical); border-bottom-color: var(--medical); }
+.filter-chip {
+  padding: 4px 12px; border-radius: 20px; border: 1.5px solid var(--hairline-strong);
+  background: var(--surface); font-family: var(--font); font-size: 0.82rem;
+  cursor: pointer; color: var(--ink-soft); transition: all 0.15s;
+}
+.filter-chip.active { background: var(--medical); color: #fff; border-color: var(--medical); }
+#organizeProgress {
+  width: 100%; height: 4px; background: var(--hairline-strong); border-radius: 2px;
+  margin: 8px 0; display: none;
+}
+#organizeProgress div { height: 100%; background: var(--medical); border-radius: 2px; animation: progress-anim 2s ease-in-out infinite; }
+@keyframes progress-anim { 0%{width:5%} 50%{width:80%} 100%{width:5%} }
+</style>
+
+<div id="organizeProgress"><div></div></div>
+<pre id="organizeLog" style="display:none;background:var(--code-dark-bg);color:var(--code-dark-fg);padding:16px;border-radius:8px;font-size:0.8rem;max-height:300px;overflow-y:auto;margin-top:12px;white-space:pre-wrap;"></pre>
+
+<script>
+function switchTab(name) {
+  ['summaries','weekly'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t===name ? 'block' : 'none';
+    document.querySelector('[data-tab="'+t+'"]').classList.toggle('active', t===name);
+  });
+  // update hash
+  if (name === 'weekly') location.hash = '#weekly';
+}
+
+function filterBook(book) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.book === book));
+  document.querySelectorAll('.summary-row').forEach(r => {
+    r.style.display = (book === 'all' || r.dataset.book === book) ? '' : 'none';
+  });
+}
+
+async function runOrganize() {
+  const btn = document.getElementById('organizeBtn');
+  const status = document.getElementById('organizeStatus');
+  const prog = document.getElementById('organizeProgress');
+  const logEl = document.getElementById('organizeLog');
+
+  btn.disabled = true;
+  btn.textContent = '⏳ 정리 중...';
+  status.textContent = '약 30-60초 소요됩니다...';
+  prog.style.display = 'block';
+  logEl.style.display = 'none';
+
+  try {
+    const resp = await fetch('/organize', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({force: true}),
+      signal: AbortSignal.timeout(300000)
+    });
+    const data = await resp.json();
+    prog.style.display = 'none';
+    if (data.ok) {
+      status.textContent = '✅ 정리 완료! 페이지를 새로고침합니다...';
+      logEl.style.display = 'block';
+      logEl.textContent = data.log;
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      status.textContent = '❌ 정리 실패';
+      logEl.style.display = 'block';
+      logEl.textContent = data.log;
+    }
+  } catch(e) {
+    prog.style.display = 'none';
+    status.textContent = '❌ 오류: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🗂️ 지금 정리하기';
+  }
+}
+
+// 초기 탭
+document.addEventListener('DOMContentLoaded', () => {
+  if (location.hash === '#weekly') switchTab('weekly');
+});
+</script>
+{% endblock %}

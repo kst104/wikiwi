@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}증권리포트 — Raw{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 style="font-size:1.6rem">📊 증권리포트</h1>
+  <p style="color:var(--dim-mid);margin-top:6px;font-size:0.9rem">~/llm-wiki/raw/증권리포트 · {{ dates|length }}일치</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:20px">
+  {% for d in dates %}
+  <a href="/raw/reports/{{ d.name }}" style="
+    display:block;background:var(--surface);border-radius:10px;padding:18px 20px;
+    border:1.5px solid var(--hairline);text-decoration:none;color:inherit;
+    transition:box-shadow 0.15s,border-color 0.15s;
+  " onmouseover="this.style.boxShadow='0 2px 12px rgba(0,0,0,.08)';this.style.borderColor='var(--finance)'"
+     onmouseout="this.style.boxShadow='';this.style.borderColor='var(--hairline)'">
+    <div style="font-size:1rem;font-weight:700;color:var(--ink)">{{ d.display }}</div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <span style="font-size:0.78rem;background:var(--finance-tint);color:var(--finance);padding:2px 8px;border-radius:12px;font-weight:600">
+        기업 {{ d.corp_count }}
+      </span>
+      <span style="font-size:0.78rem;background:var(--medical-tint);color:var(--medical);padding:2px 8px;border-radius:12px;font-weight:600">
+        산업 {{ d.ind_count }}
+      </span>
+    </div>
+    <div style="margin-top:6px;font-size:0.82rem;color:var(--dim-2)">총 {{ d.total }}건</div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

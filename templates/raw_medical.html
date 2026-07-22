@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}의학서적·원본 — Raw{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 style="font-size:1.6rem">🏥 의학서적 · 원본자료</h1>
+  <p style="color:var(--dim-mid);margin-top:6px;font-size:0.9rem">~/llm-wiki/raw/의학서적 · 의학서적발췌 · 의학원본</p>
+</div>
+
+<!-- 의학서적 -->
+<div class="card" style="margin-top:20px">
+  <div class="card-title" style="color:var(--medical);font-size:1.05rem">
+    📚 의학서적 CHM·PDF ({{ textbooks|length }}권)
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+    {% for f in textbooks %}
+    {% if f.suffix == '.pdf' %}
+    <a href="{{ f.url }}" target="_blank" style="
+      display:flex;align-items:center;gap:8px;padding:8px 10px;
+      border-radius:7px;text-decoration:none;color:var(--ink);font-size:0.82rem;
+      background:var(--danger-tint);border:1px solid var(--danger-tint);transition:border-color 0.12s;
+    " onmouseover="this.style.borderColor='var(--danger)'" onmouseout="this.style.borderColor='var(--danger-tint)'">
+      <span>📄</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}</span>
+      <span style="flex-shrink:0;font-size:0.7rem;color:var(--danger);font-weight:700">PDF</span>
+    </a>
+    {% else %}
+    <div style="
+      display:flex;align-items:center;gap:8px;padding:8px 10px;
+      border-radius:7px;color:var(--ink-soft);font-size:0.82rem;
+      background:var(--surface-alt);border:1px solid var(--hairline);
+    ">
+      <span>📖</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}</span>
+      <span style="flex-shrink:0;font-size:0.7rem;color:var(--dim-mid);font-weight:700">CHM</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 의학서적 발췌 -->
+{% if excerpts %}
+<div class="card">
+  <div class="card-title" style="color:var(--medical);font-size:1.05rem">
+    📝 의학서적 발췌 ({{ excerpts|length }}건)
+  </div>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    {% for f in excerpts %}
+    <a href="{{ f.url }}" style="
+      display:flex;align-items:center;gap:8px;padding:8px 12px;
+      border-radius:7px;text-decoration:none;color:var(--ink);font-size:0.88rem;
+      transition:background 0.12s;
+    " onmouseover="this.style.background='var(--medical-tint)'" onmouseout="this.style.background=''">
+      <span>{% if f.suffix == '.txt' %}📄{% elif f.suffix == '.md' %}📝{% else %}📎{% endif %}</span>
+      {{ f.name }}
+      <span style="font-size:0.72rem;color:var(--dim-2);margin-left:auto">{{ f.suffix.upper() }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- 의학원본 -->
+{% if originals %}
+{% for subfolder, files in originals.items() %}
+<div class="card">
+  <div class="card-title" style="color:var(--medical);font-size:1.05rem">
+    📂 의학원본 / {{ subfolder }} ({{ files|length }}건)
+  </div>
+  <div style="display:flex;flex-direction:column;gap:4px">
+    {% for f in files %}
+    <a href="{{ f.url }}" {% if f.suffix in ['.pdf','.md','.txt'] %}target="_blank"{% endif %} style="
+      display:flex;align-items:center;gap:8px;padding:8px 12px;
+      border-radius:7px;text-decoration:none;color:var(--ink);font-size:0.88rem;
+      transition:background 0.12s;
+    " onmouseover="this.style.background='var(--medical-tint)'" onmouseout="this.style.background=''">
+      <span>{% if f.suffix == '.pdf' %}📄{% elif f.suffix == '.md' %}📝{% elif f.suffix == '.docx' %}📃{% else %}📎{% endif %}</span>
+      {{ f.name }}
+      <span style="font-size:0.72rem;color:var(--dim-2);margin-left:auto">{{ f.suffix.upper() }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

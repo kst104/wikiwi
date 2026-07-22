@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ display_date }} 증권리포트{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-actions">
+    <a href="/raw/reports" class="btn btn-outline">← 목록</a>
+  </div>
+  <h1 style="font-size:1.5rem">📊 {{ display_date }} 리포트</h1>
+  <p style="color:var(--dim-mid);margin-top:6px;font-size:0.9rem">
+    기업 {{ corp_files|length }}건 · 산업 {{ ind_files|length }}건
+  </p>
+</div>
+
+{% if list_html %}
+<details style="margin-bottom:24px">
+  <summary style="cursor:pointer;font-weight:600;font-size:0.9rem;color:var(--ink-soft);padding:10px 0">
+    📋 리포트 목록 요약 보기
+  </summary>
+  <div class="wiki-content" style="margin-top:12px;padding:16px;background:var(--bg);border-radius:8px;border:1px solid var(--hairline)">
+    {{ list_html | safe }}
+  </div>
+</details>
+{% endif %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+  <!-- 기업리포트 -->
+  <div>
+    <h2 style="font-size:1.1rem;font-weight:700;color:var(--finance);margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid var(--finance-tint)">
+      📈 기업리포트 ({{ corp_files|length }})
+    </h2>
+    {% for f in corp_files %}
+    <a href="{{ f.url }}" target="_blank" style="
+      display:flex;align-items:flex-start;gap:8px;
+      padding:8px 10px;border-radius:7px;text-decoration:none;
+      color:var(--ink);font-size:0.85rem;line-height:1.4;
+      transition:background 0.12s;
+    " onmouseover="this.style.background='var(--finance-tint)'" onmouseout="this.style.background=''">
+      <span style="color:var(--danger);flex-shrink:0;margin-top:1px">📄</span>
+      <span>{{ f.name }}</span>
+    </a>
+    {% endfor %}
+    {% if not corp_files %}<p style="color:var(--dim-2);font-size:0.9rem">없음</p>{% endif %}
+  </div>
+
+  <!-- 산업리포트 -->
+  <div>
+    <h2 style="font-size:1.1rem;font-weight:700;color:var(--medical);margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid var(--medical-tint)">
+      🏭 산업리포트 ({{ ind_files|length }})
+    </h2>
+    {% for f in ind_files %}
+    <a href="{{ f.url }}" target="_blank" style="
+      display:flex;align-items:flex-start;gap:8px;
+      padding:8px 10px;border-radius:7px;text-decoration:none;
+      color:var(--ink);font-size:0.85rem;line-height:1.4;
+      transition:background 0.12s;
+    " onmouseover="this.style.background='var(--medical-tint)'" onmouseout="this.style.background=''">
+      <span style="color:var(--danger);flex-shrink:0;margin-top:1px">📄</span>
+      <span>{{ f.name }}</span>
+    </a>
+    {% endfor %}
+    {% if not ind_files %}<p style="color:var(--dim-2);font-size:0.9rem">없음</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

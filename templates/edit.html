@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}새 페이지{% else %}편집: {{ title }}{% endif %} - Dr.K's Wiki{% endblock %}
+{% block content %}
+<div style="margin-bottom:24px;">
+  <h1 style="font-size:1.5rem;font-weight:800;color:var(--ink);">
+    {% if is_new %}새 페이지 만들기{% else %}✏️ 편집: {{ title }}{% endif %}
+  </h1>
+</div>
+
+<div class="form-container">
+  {% if is_new %}
+  <form method="post" action="/new">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:4px;">
+      <div class="form-group">
+        <label class="form-label">도메인</label>
+        <select name="domain" class="form-input form-select" id="domain-select" onchange="updateFolderOptions()">
+          <option value="medical" {% if domain=='medical' %}selected{% endif %}>🏥 의학</option>
+          <option value="finance" {% if domain=='finance' %}selected{% endif %}>📈 주식·금융</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">폴더 (선택)</label>
+        <select name="folder" class="form-input form-select" id="folder-select">
+          <option value="">-- 루트 --</option>
+          <option value="emergency" data-domain="medical">emergency (응급)</option>
+          <option value="protocols" data-domain="medical">protocols (프로토콜)</option>
+          <option value="drugs" data-domain="medical">drugs (약물)</option>
+          <option value="stocks" data-domain="finance">stocks (종목분석)</option>
+          <option value="analysis" data-domain="finance">analysis (리서치)</option>
+          <option value="reports" data-domain="finance">reports (리포트)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">파일명 (영문·하이픈)</label>
+        <input type="text" name="filename" class="form-input" placeholder="예: my-page" required>
+      </div>
+    </div>
+  {% else %}
+  <form method="post" action="/wiki/{{ slug }}/edit">
+  {% endif %}
+
+    <div class="form-group">
+      <label class="form-label">내용 (Markdown)</label>
+      <div class="editor-toolbar">
+        <button type="button" class="btn btn-outline" onclick="setTab('edit')" id="tab-edit"
+          style="padding:5px 14px;font-size:0.82rem;font-weight:700;">✏️ 편집</button>
+        <button type="button" class="btn btn-outline" onclick="setTab('preview')" id="tab-preview"
+          style="padding:5px 14px;font-size:0.82rem;">👁 미리보기</button>
+        <span style="flex:1;"></span>
+        <span style="font-size:0.76rem;color:var(--dim-2);">[[링크]] | ---frontmatter--- | ```코드블록```</span>
+      </div>
+      <textarea name="content" class="form-input form-textarea" id="editor">{{ content }}</textarea>
+      <div class="preview-pane wiki-content" id="preview-pane"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:4px;">
+      <button type="submit" class="btn {% if domain == 'finance' %}btn-finance{% else %}btn-medical{% endif %}">
+        💾 저장
+      </button>
+      {% if not is_new %}
+      <a href="/wiki/{{ slug }}" class="btn btn-outline">취소</a>
+      {% else %}
+      <a href="/" class="btn btn-outline">취소</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<script>
+function setTab(tab) {
+  const editor = document.getElementById('editor');
+  const preview = document.getElementById('preview-pane');
+  const tabEdit = document.getElementById('tab-edit');
+  const tabPreview = document.getElementById('tab-preview');
+
+  if (tab === 'preview') {
+    fetch('/api/preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({content: editor.value})
+    }).then(r => r.json()).then(data => {
+      preview.innerHTML = data.html;
+      preview.classList.add('active');
+      editor.style.display = 'none';
+      hljs.highlightAll();
+    });
+    tabPreview.style.fontWeight = '700';
+    tabEdit.style.fontWeight = '';
+  } else {
+    preview.classList.remove('active');
+    editor.style.display = 'block';
+    tabEdit.style.fontWeight = '700';
+    tabPreview.style.fontWeight = '';
+  }
+}
+
+function updateFolderOptions() {
+  const domain = document.getElementById('domain-select').value;
+  const sel = document.getElementById('folder-select');
+  Array.from(sel.options).forEach(opt => {
+    if (!opt.value) return;
+    const optDomain = opt.getAttribute('data-domain');
+    opt.style.display = (optDomain === domain) ? '' : 'none';
+  });
+  sel.value = '';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const domainSel = document.getElementById('domain-select');
+  if (domainSel) updateFolderOptions();
+});
+</script>
+{% endblock %}

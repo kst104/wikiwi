@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - Dr.K's Wiki{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-actions">
+    <a href="/wiki/{{ slug }}/edit" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">✏️ 편집</a>
+  </div>
+  <h1 style="font-size:1.75rem;font-weight:800;color:var(--ink);margin-bottom:10px;">{{ title }}</h1>
+  <div class="page-meta">
+    <span class="domain-badge {{ domain }}">{% if domain == 'medical' %}🏥 의학{% elif domain == 'finance' %}📈 금융{% else %}{{ domain }}{% endif %}</span>
+    {% for tag in tags %}
+    <span class="tag">{{ tag }}</span>
+    {% endfor %}
+    {% if date %}
+    <span class="page-date">{{ date }}</span>
+    {% endif %}
+  </div>
+</div>
+<div class="wiki-content">
+  {{ html | safe }}
+</div>
+<div style="margin-top:40px;padding-top:16px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;align-items:center;">
+  <a href="/" style="font-size:0.84rem;color:var(--dim-2);text-decoration:none;">← 홈으로</a>
+  <a href="/wiki/{{ slug }}/edit" class="btn btn-outline" style="font-size:0.84rem;padding:5px 14px;">✏️ 이 페이지 편집</a>
+</div>
+{% endblock %}

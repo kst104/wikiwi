@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+{% block title %}{{ chapter_title or chapter }} — AI 요약{% endblock %}
+{% block content %}
+
+<!-- ── 일반 모드 헤더 (로딩 + 요약 단독 뷰) ─────────────────── -->
+<div id="normal-header" style="margin-bottom:16px">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    {% if q_back %}
+    <a href="/search/books?q={{ q_back | urlencode }}" class="btn btn-outline" style="padding:5px 12px;font-size:0.82rem">← 검색결과</a>
+    {% else %}
+    <a href="/search/books" class="btn btn-outline" style="padding:5px 12px;font-size:0.82rem">← 도서검색</a>
+    {% endif %}
+    <span style="font-size:0.72rem;font-weight:700;padding:3px 10px;border-radius:10px;background:var(--medical-tint);color:var(--medical)">
+      📖 {{ book[:50] }}{% if book|length > 50 %}…{% endif %}
+    </span>
+    <span style="font-size:0.85rem;color:var(--dim);font-weight:600">{{ chapter_title or chapter }}</span>
+  </div>
+
+  <!-- 뷰 전환 버튼 (요약 완료 후만 표시) -->
+  <div id="view-btns" style="display:none;margin-top:12px;display:none;gap:8px;align-items:center">
+    <button onclick="setView('summary')" id="btn-summary" class="vbtn active">📝 요약</button>
+    <button onclick="setView('split')"   id="btn-split"   class="vbtn">◫ 나란히</button>
+    <button onclick="setView('pdf')"     id="btn-pdf"     class="vbtn" style="display:none">📄 PDF만</button>
+    <a id="pdf-dl" href="#" target="_blank" style="
+      margin-left:auto;padding:6px 14px;border-radius:6px;
+      background:var(--medical-tint);color:var(--medical);font-size:0.82rem;font-weight:700;
+      text-decoration:none;display:none
+    ">⬇ PDF 다운로드</a>
+    <button id="btn-prevention" onclick="openExtraPdf('prevention', this)" style="
+      padding:6px 14px;border-radius:6px;border:1.5px solid var(--finance);
+      background:var(--finance-tint);color:var(--finance);font-size:0.82rem;font-weight:700;
+      cursor:pointer;font-family:var(--font)
+    ">📋 예방안내 PDF (1p)</button>
+    <button id="btn-checklist" onclick="openExtraPdf('checklist', this)" style="
+      padding:6px 14px;border-radius:6px;border:1.5px solid var(--accent-purple);
+      background:var(--accent-purple-tint);color:var(--accent-purple-dark);font-size:0.82rem;font-weight:700;
+      cursor:pointer;font-family:var(--font)
+    ">☑ 체크리스트 PDF (2p)</button>
+    <span id="cache-badge" style="font-size:0.75rem;color:var(--dim-2);display:none"></span>
+  </div>
+</div>
+
+<!-- ── 로딩 상태 ─────────────────────────────────────────────── -->
+<div id="loading-state" style="
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;min-height:60vh;gap:24px
+">
+  <div style="position:relative;width:64px;height:64px">
+    <svg viewBox="0 0 64 64" width="64" height="64"
+         style="animation:hg-spin 2s ease-in-out infinite">
+      <path d="M12 4 h40 l-16 24 16 24 H12 l16-24z"
+            fill="none" stroke="#0071e3" stroke-width="3" stroke-linejoin="round"/>
+      <path fill="#0071e3" opacity="0.25">
+        <animate attributeName="d"
+          values="M14 6 h36 l-14 21 h-8z;M14 6 h36 L30 27 h0z;M30 27 h0 L30 27 h0z"
+          dur="2s" repeatCount="indefinite"/>
+      </path>
+      <path fill="#0071e3" opacity="0.4">
+        <animate attributeName="d"
+          values="M30 37 h0 l0 20 h0z;M22 37 h20 l8 20 h-36z;M14 37 h36 l0 20 h-36z"
+          dur="2s" repeatCount="indefinite"/>
+      </path>
+      <line x1="32" y1="28" x2="32" y2="36" stroke="#0071e3" stroke-width="2" opacity="0.6">
+        <animate attributeName="opacity" values="0.6;0;0.6" dur="0.5s" repeatCount="indefinite"/>
+      </line>
+    </svg>
+  </div>
+  <div style="text-align:center">
+    <div style="font-size:1.1rem;font-weight:700;color:var(--ink);margin-bottom:8px">AI 요약 생성 중…</div>
+    <div id="loading-msg" style="font-size:0.88rem;color:var(--dim-mid);margin-bottom:4px">챕터 텍스트 추출 중</div>
+    <div style="font-size:0.8rem;color:var(--dim-2)">처음 요약 시 30~50초 소요 · 이후 즉시 표시</div>
+  </div>
+  <div style="width:280px;height:4px;background:var(--hairline);border-radius:2px;overflow:hidden">
+    <div id="progress-bar" style="height:100%;width:5%;background:linear-gradient(90deg,var(--medical),#64b3fa);border-radius:2px;transition:width 0.4s ease"></div>
+  </div>
+</div>
+
+<!-- ── 요약 단독 뷰 (일반 flow) ─────────────────────────────── -->
+<div id="panel-summary" class="wiki-content" style="display:none;max-width:860px"></div>
+
+<!-- ── 전체화면 분할 뷰 (fixed) ─────────────────────────────── -->
+<div id="split-root" style="
+  display:none;
+  position:fixed;
+  top:var(--topbar-h);
+  left:var(--sidebar-w);
+  right:0;bottom:0;
+  z-index:90;
+  background:var(--surface-alt);
+  flex-direction:column;
+">
+  <!-- 분할 뷰 상단바 -->
+  <div style="
+    display:flex;align-items:center;gap:10px;padding:8px 16px;
+    background:var(--surface);border-bottom:1px solid var(--hairline-strong);
+    height:48px;flex-shrink:0;
+  ">
+    {% if q_back %}
+    <a href="/search/books?q={{ q_back | urlencode }}" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem">← 검색결과</a>
+    {% else %}
+    <a href="/search/books" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem">← 도서검색</a>
+    {% endif %}
+    <span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--medical-tint);color:var(--medical)">
+      📖 {{ book[:45] }}{% if book|length > 45 %}…{% endif %}
+    </span>
+    <span style="font-size:0.82rem;color:var(--dim);font-weight:600">{{ chapter_title or chapter }}</span>
+    <div style="display:flex;gap:6px;margin-left:auto;align-items:center">
+      <button onclick="setView('summary')" class="vbtn">📝 요약만</button>
+      <button onclick="setView('split')"   class="vbtn active" id="btn-split2">◫ 나란히</button>
+      <button onclick="setView('pdf')"     class="vbtn" id="btn-pdf2">📄 PDF만</button>
+      <a id="pdf-dl2" href="#" target="_blank" style="
+        padding:5px 12px;border-radius:6px;background:var(--medical-tint);color:var(--medical);
+        font-size:0.8rem;font-weight:700;text-decoration:none;display:none
+      ">⬇ PDF</a>
+      <button onclick="openExtraPdf('prevention', this)" style="
+        padding:5px 10px;border-radius:6px;border:1.5px solid var(--finance);
+        background:var(--finance-tint);color:var(--finance);font-size:0.78rem;font-weight:700;
+        cursor:pointer;font-family:var(--font)
+      ">📋 예방(1p)</button>
+      <button onclick="openExtraPdf('checklist', this)" style="
+        padding:5px 10px;border-radius:6px;border:1.5px solid var(--accent-purple);
+        background:var(--accent-purple-tint);color:var(--accent-purple-dark);font-size:0.78rem;font-weight:700;
+        cursor:pointer;font-family:var(--font)
+      ">☑ 체크(2p)</button>
+      <span id="cache-badge2" style="font-size:0.72rem;color:var(--dim-2)"></span>
+    </div>
+  </div>
+
+  <!-- 분할 패널 영역 -->
+  <div style="display:flex;flex:1;overflow:hidden">
+    <!-- 왼쪽: 요약 텍스트 -->
+    <div id="split-left" class="wiki-content" style="
+      overflow-y:auto;padding:24px 28px;background:var(--surface);
+      flex:0 0 50%;min-width:200px;
+    "></div>
+
+    <!-- 드래그 구분선 -->
+    <div id="resizer" style="
+      flex:0 0 5px;background:var(--hairline-strong);cursor:col-resize;
+      position:relative;transition:background 0.15s;
+    ">
+      <!-- 핸들 점 -->
+      <div style="
+        position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+        display:flex;flex-direction:column;gap:4px;pointer-events:none;
+      ">
+        <div style="width:4px;height:4px;border-radius:50%;background:var(--dim-2)"></div>
+        <div style="width:4px;height:4px;border-radius:50%;background:var(--dim-2)"></div>
+        <div style="width:4px;height:4px;border-radius:50%;background:var(--dim-2)"></div>
+      </div>
+    </div>
+
+    <!-- 오른쪽: PDF iframe -->
+    <div id="split-right" style="flex:1;min-width:200px;display:flex;flex-direction:column">
+      <iframe id="split-pdf" src="" style="flex:1;border:none;background:var(--dim)"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- ── PDF 단독 전체화면 (fixed) ─────────────────────────────── -->
+<div id="pdf-root" style="
+  display:none;
+  position:fixed;
+  top:var(--topbar-h);left:var(--sidebar-w);right:0;bottom:0;
+  z-index:90;flex-direction:column;
+">
+  <div style="
+    display:flex;align-items:center;gap:10px;padding:8px 16px;
+    background:var(--surface);border-bottom:1px solid var(--hairline-strong);height:48px;flex-shrink:0;
+  ">
+    <button onclick="setView('split')" class="vbtn">← 나란히</button>
+    <button onclick="setView('summary')" class="vbtn">📝 요약만</button>
+    <button onclick="openExtraPdf('prevention', this)" style="
+      padding:5px 10px;border-radius:6px;border:1.5px solid var(--finance);
+      background:var(--finance-tint);color:var(--finance);font-size:0.78rem;font-weight:700;
+      cursor:pointer;font-family:var(--font);margin-left:auto
+    ">📋 예방(1p)</button>
+    <button onclick="openExtraPdf('checklist', this)" style="
+      padding:5px 10px;border-radius:6px;border:1.5px solid var(--accent-purple);
+      background:var(--accent-purple-tint);color:var(--accent-purple-dark);font-size:0.78rem;font-weight:700;
+      cursor:pointer;font-family:var(--font)
+    ">☑ 체크(2p)</button>
+    <a id="pdf-dl3" href="#" target="_blank" style="
+      padding:5px 12px;border-radius:6px;
+      background:var(--medical-tint);color:var(--medical);font-size:0.8rem;font-weight:700;text-decoration:none
+    ">⬇ PDF 다운로드</a>
+  </div>
+  <iframe id="solo-pdf" src="" style="flex:1;border:none;background:var(--dim)"></iframe>
+</div>
+
+<style>
+  @keyframes hg-spin { 0%,45%{transform:rotate(0deg)} 55%,100%{transform:rotate(180deg)} }
+  .vbtn {
+    padding:5px 14px;border-radius:6px;border:1.5px solid var(--hairline-strong);
+    cursor:pointer;font-family:var(--font);font-size:0.82rem;font-weight:600;
+    background:var(--surface);color:var(--ink-soft);transition:all 0.12s;
+  }
+  .vbtn:hover { border-color:var(--medical);color:var(--medical); }
+  .vbtn.active { background:var(--medical);color:#fff;border-color:var(--medical); }
+  mark { background:var(--mark-bg);color:var(--ink);border-radius:2px;padding:0 2px;font-weight:600; }
+</style>
+
+<script>
+const BOOK    = {{ book | tojson }};
+const CHAPTER = {{ chapter | tojson }};
+const Q_BACK  = {{ q_back | tojson }};
+let pdfUrl = null;
+let currentView = 'loading';
+
+// ── 뷰 전환 ──────────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+
+  // 모든 패널 숨기기
+  document.getElementById('loading-state').style.display  = 'none';
+  document.getElementById('panel-summary').style.display  = 'none';
+  document.getElementById('normal-header').style.display  = 'block';
+  document.getElementById('split-root').style.display     = 'none';
+  document.getElementById('pdf-root').style.display       = 'none';
+
+  if (v === 'summary') {
+    document.getElementById('panel-summary').style.display = 'block';
+    document.getElementById('view-btns').style.display = 'flex';
+
+  } else if (v === 'split') {
+    document.getElementById('normal-header').style.display = 'none'; // 헤더는 split-root 안에
+    document.getElementById('split-root').style.display    = 'flex';
+    // PDF lazy load
+    const iframe = document.getElementById('split-pdf');
+    if (pdfUrl && !iframe.src.includes('books/pdf')) iframe.src = pdfUrl;
+
+  } else if (v === 'pdf') {
+    document.getElementById('normal-header').style.display = 'none';
+    document.getElementById('pdf-root').style.display      = 'flex';
+    const iframe = document.getElementById('solo-pdf');
+    if (pdfUrl && !iframe.src.includes('books/pdf')) iframe.src = pdfUrl;
+  }
+}
+
+// ── 완료 후 결과 렌더링 ───────────────────────────────────────
+function renderResult(data) {
+  const html = data.html;
+  document.getElementById('panel-summary').innerHTML = html;
+  document.getElementById('split-left').innerHTML    = html;
+
+  pdfUrl = data.pdf_url;
+
+  // 다운로드 링크
+  ['pdf-dl','pdf-dl2','pdf-dl3'].forEach(id => {
+    const el = document.getElementById(id);
+    if (pdfUrl) { el.href = pdfUrl; el.style.display = ''; }
+  });
+
+  if (pdfUrl) {
+    document.getElementById('btn-pdf') && (document.getElementById('btn-pdf').style.display = '');
+    document.getElementById('btn-pdf2') && (document.getElementById('btn-pdf2').style.display = '');
+  }
+
+  // 캐시 배지
+  const badge = data.cached
+    ? `✅ 캐시 · ${data.created_at.slice(0,10)}`
+    : '✨ 방금 생성됨';
+  ['cache-badge','cache-badge2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = badge; el.style.display = ''; }
+  });
+
+  document.getElementById('view-btns').style.display = 'flex';
+  if (window.hljs) hljs.highlightAll();
+
+  // PDF 있으면 나란히 보기, 없으면 요약만
+  setView(pdfUrl ? 'split' : 'summary');
+}
+
+// ── 예방안내 / 체크리스트 PDF (클릭 시 생성+새 탭에서 열기, 인쇄 가능) ──
+async function openExtraPdf(kind, btn) {
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ 생성 중…';
+  try {
+    const res = await fetch(`/api/books/${kind}?book=${encodeURIComponent(BOOK)}&chapter=${encodeURIComponent(CHAPTER)}`);
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    window.open(data.pdf_url, '_blank');
+  } catch (e) {
+    alert('PDF 생성 중 오류가 발생했습니다.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+}
+
+// ── 프로그레스 바 ─────────────────────────────────────────────
+const msgs = ['챕터 텍스트 추출 중', 'AI 분석 중…', '한국어 요약 작성 중…', 'PDF 생성 중…'];
+let msgIdx = 0, pct = 5;
+const bar   = document.getElementById('progress-bar');
+const msgEl = document.getElementById('loading-msg');
+const ticker = setInterval(() => {
+  pct = Math.min(pct + (pct < 30 ? 3 : pct < 60 ? 1.5 : 0.4), 90);
+  bar.style.width = pct + '%';
+  if (msgIdx < msgs.length - 1 && pct > (msgIdx + 1) * 22) {
+    msgEl.textContent = msgs[++msgIdx];
+  }
+}, 800);
+
+// ── API 호출 ──────────────────────────────────────────────────
+(async () => {
+  try {
+    const url = `/api/books/summarize?book=${encodeURIComponent(BOOK)}&chapter=${encodeURIComponent(CHAPTER)}`;
+    const ctrl = new AbortController();
+    const tid  = setTimeout(() => ctrl.abort(), 180000);
+    const res  = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(tid);
+    const data = await res.json();
+    clearInterval(ticker);
+    bar.style.width = '100%';
+    if (!res.ok || data.error) throw new Error(data.error || '요약 생성 실패');
+    renderResult(data);
+  } catch (err) {
+    clearInterval(ticker);
+    const isTimeout = err.name === 'AbortError';
+    const fallbackQ = Q_BACK || CHAPTER;
+    document.getElementById('loading-state').innerHTML = `
+      <div style="text-align:center;padding:48px;max-width:420px">
+        <div style="font-size:2.5rem;margin-bottom:16px">❌</div>
+        <div style="font-size:1.05rem;font-weight:700;color:var(--ink);margin-bottom:8px">이 서적을 열 수 없습니다</div>
+        <div style="font-size:0.88rem;color:var(--dim);line-height:1.6;margin-bottom:20px;
+                    background:var(--danger-tint);border:1px solid var(--danger-border);border-radius:8px;padding:12px 16px">
+          ${isTimeout ? '응답 시간 초과 (3분)' : (err.message || '알 수 없는 오류')}
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <a href="javascript:location.reload()" style="
+            display:inline-block;padding:9px 22px;background:var(--medical);color:#fff;
+            border-radius:7px;text-decoration:none;font-weight:700">🔄 다시 시도</a>
+          <a href="/books/websearch?q=${encodeURIComponent(fallbackQ)}" style="
+            display:inline-block;padding:9px 22px;background:var(--surface);color:var(--medical);
+            border:1.5px solid var(--medical);border-radius:7px;text-decoration:none;font-weight:700">🌐 클로드검색으로 찾기</a>
+        </div>
+      </div>`;
+    document.getElementById('loading-state').style.display = 'flex';
+  }
+})();
+
+// ── 드래그 리사이저 ───────────────────────────────────────────
+const resizer   = document.getElementById('resizer');
+const splitLeft = document.getElementById('split-left');
+const splitRoot = document.getElementById('split-root');
+let dragging = false;
+
+resizer.addEventListener('mousedown', e => {
+  dragging = true;
+  document.body.style.cursor      = 'col-resize';
+  document.body.style.userSelect  = 'none';
+  resizer.style.background        = 'var(--medical)';
+  // PDF iframe에 마우스 이벤트 막기 (iframe이 drag 중단시키는 문제 방지)
+  document.getElementById('split-pdf').style.pointerEvents = 'none';
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const rect  = splitRoot.getBoundingClientRect();
+  const newW  = e.clientX - rect.left;
+  const total = rect.width;
+  const pct   = Math.min(80, Math.max(20, (newW / total) * 100));
+  splitLeft.style.flex = `0 0 ${pct}%`;
+});
+
+document.addEventListener('mouseup', () => {
+  if (!dragging) return;
+  dragging = false;
+  document.body.style.cursor     = '';
+  document.body.style.userSelect = '';
+  resizer.style.background       = '';
+  document.getElementById('split-pdf').style.pointerEvents = '';
+});
+</script>
+{% endblock %}
