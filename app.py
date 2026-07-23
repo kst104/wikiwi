@@ -344,6 +344,50 @@ def extract_chapter_text(chm_path: Path, chapter_filename: str) -> str:
     return raw.strip()[:80000]   # Claude 컨텍스트 절약용 상한 — 챕터 후반부(치료·예방)까지 포함되도록 넉넉히
 
 
+def extract_chapter_fulltext(chm_path: Path, chapter_filename: str) -> str:
+    """extract_chapter_text 와 같지만 상한 없이 챕터 전문을 반환하고 문단 구분을 살린다(전체 PDF용)."""
+    import tempfile, subprocess, html as htmlmod, re
+    with tempfile.TemporaryDirectory() as tmpdir:
+        subprocess.run(
+            ['7z', 'e', str(chm_path), f'-o{tmpdir}', '-r', chapter_filename, '-y'],
+            capture_output=True
+        )
+        htm = Path(tmpdir) / chapter_filename
+        if not htm.exists():
+            return ''
+        raw = htm.read_text(encoding='utf-8', errors='replace')
+    raw = re.sub(r'<script[^>]*>.*?</script>', '', raw, flags=re.DOTALL | re.IGNORECASE)
+    raw = re.sub(r'<style[^>]*>.*?</style>',  '', raw, flags=re.DOTALL | re.IGNORECASE)
+    # 블록 태그는 문단/줄바꿈으로 보존해 원문 구조를 최대한 유지
+    raw = re.sub(r'</(p|div|h[1-6]|li|tr|table|section|article|blockquote)\s*>', '\n\n', raw, flags=re.IGNORECASE)
+    raw = re.sub(r'<br\s*/?>', '\n', raw, flags=re.IGNORECASE)
+    raw = re.sub(r'<[^>]+>', ' ', raw)
+    raw = htmlmod.unescape(raw)
+    raw = re.sub(r'[ \t]+', ' ', raw)
+    raw = re.sub(r'\n{3,}', '\n\n', raw)
+    return raw.strip()
+
+
+def build_full_chapter_pdf(book: str, chapter: str, chapter_title: str):
+    """원본 교재 챕터 '전문'을 그대로 담은 PDF 생성(요약 아님). SUMMARY_DIR 에 저장."""
+    import html as htmlmod
+    chm = find_chm_file(book)
+    if not chm:
+        raise RuntimeError(f'원본 서적 파일을 찾을 수 없습니다: {book}')
+    text = extract_chapter_fulltext(chm, chapter)
+    if not text:
+        raise RuntimeError(f'챕터 전문을 추출할 수 없습니다: {chapter}')
+    paras = [p.strip() for p in re.split(r'\n{2,}', text) if p.strip()]
+    body = ''.join('<p>{}</p>'.format(htmlmod.escape(p).replace('\n', '<br>')) for p in paras)
+    badges = [f'출처: {book.split("(")[0].strip()[:40]}',
+              f'챕터: {chapter_title}',
+              f'원본 전문 · {datetime.now().strftime("%Y-%m-%d")}']
+    html = clinical_pdf.wrap_html(chapter_title or chapter, '원본 교재 챕터 전문 (AI 요약 아님)', badges, body)
+    out = SUMMARY_DIR / f'{_safe_pdf_name(book, chapter, "fullchapter")}.pdf'
+    ok = clinical_pdf.render_pdf(html, out)
+    return out if ok and out.exists() else None
+
+
 def generate_summary(text: str, book: str, chapter: str) -> str:
     short_book = book.split('(')[0].strip()[:60]
 
@@ -997,6 +1041,50 @@ def book_pdf():
     if not str(p).startswith(str(SUMMARY_DIR)) or not p.exists():
         abort(404)
     return send_file(str(p), mimetype='application/pdf', as_attachment=False)
+
+
+@app.route('/books/fullpdf')
+def book_fullpdf():
+    """원본 교재 챕터 '전문'을 PDF로 생성/캐시 후 새 탭에 표시(AI 요약과 별개).
+
+    AI 요약을 만들지 않고도, 검색으로 방금 찾은 챕터도 즉시 전체 PDF를 받을 수 있다.
+    """
+    book    = request.args.get('book', '').strip()
+    chapter = request.args.get('chapter', '').strip()
+    if not book or not chapter:
+        abort(400)
+
+    conn = sqlite3.connect(str(DB_PATH))
+    _init_extra_pdfs_table(conn)
+
+    # 캐시 확인
+    row = conn.execute(
+        'SELECT pdf_path FROM extra_pdfs WHERE book=? AND chapter=? AND kind=?',
+        (book, chapter, 'fullchapter')
+    ).fetchone()
+    if row and row[0] and Path(row[0]).exists():
+        conn.close()
+        return send_file(row[0], mimetype='application/pdf', as_attachment=False)
+
+    try:
+        chapter_title = _chapter_title(conn, book, chapter)
+        pdf_path = build_full_chapter_pdf(book, chapter, chapter_title)
+        if not pdf_path:
+            conn.close()
+            return Response('전체 챕터 PDF 생성 실패 (원본 서적/챕터를 찾을 수 없습니다).',
+                            status=500, mimetype='text/plain; charset=utf-8')
+        conn.execute(
+            'INSERT OR REPLACE INTO extra_pdfs(book,chapter,kind,pdf_path,pages,created_at) VALUES(?,?,?,?,?,?)',
+            (book, chapter, 'fullchapter', str(pdf_path),
+             clinical_pdf.page_count(pdf_path), datetime.now().isoformat())
+        )
+        conn.commit()
+        conn.close()
+        return send_file(str(pdf_path), mimetype='application/pdf', as_attachment=False)
+    except Exception as e:
+        conn.close()
+        return Response(f'전체 챕터 PDF 생성 중 오류: {e}',
+                        status=500, mimetype='text/plain; charset=utf-8')
 
 
 # ── Raw file serving ──────────────────────────────────────────────────────────
