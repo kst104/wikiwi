@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}간호학·원본 — Raw{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 style="font-size:1.6rem">🩺 간호학 · 원본자료</h1>
+  <p style="color:var(--dim-mid);margin-top:6px;font-size:0.9rem">~/llm-wiki/raw/간호학 · 통합검색에서 '간호' 서적으로 함께 검색됩니다</p>
+</div>
+
+<div class="card" style="margin-top:20px">
+  <div class="card-title" style="color:#8b5cf6;font-size:1.05rem">
+    📚 간호학 CHM·PDF ({{ books|length }}권)
+  </div>
+  {% if books %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px">
+    {% for f in books %}
+    {% if f.suffix == '.pdf' %}
+    <a href="{{ f.url }}" target="_blank" style="
+      display:flex;align-items:center;gap:8px;padding:8px 10px;
+      border-radius:7px;text-decoration:none;color:var(--ink);font-size:0.82rem;
+      background:var(--danger-tint);border:1px solid var(--danger-tint);transition:border-color 0.12s;
+    " onmouseover="this.style.borderColor='var(--danger)'" onmouseout="this.style.borderColor='var(--danger-tint)'">
+      <span>📄</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}</span>
+      <span style="flex-shrink:0;font-size:0.7rem;color:var(--danger);font-weight:700">PDF</span>
+    </a>
+    {% else %}
+    <div style="
+      display:flex;align-items:center;gap:8px;padding:8px 10px;
+      border-radius:7px;color:var(--ink-soft);font-size:0.82rem;
+      background:var(--surface-alt);border:1px solid var(--hairline);
+    ">
+      <span>📖</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.name }}</span>
+      <span style="flex-shrink:0;font-size:0.7rem;color:var(--dim-mid);font-weight:700">CHM</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color:var(--dim-mid);font-size:0.9rem;margin-top:10px">
+    아직 <code>~/llm-wiki/raw/간호학</code> 폴더에 CHM·PDF 서적이 없거나 인덱싱 전입니다.
+    서적을 넣은 뒤 <code>python3 tools/build_book_index.py</code> 로 색인하면 통합검색에 나타납니다.
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

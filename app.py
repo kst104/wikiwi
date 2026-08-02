@@ -67,14 +67,27 @@ DOMAIN_INFO = {
             'analysis': '리서치',
             'reports': '리포트',
         }
+    },
+    'nursing': {
+        'label': '🩺 간호',
+        'color': '#8b5cf6',
+        'folders': {
+            'fundamentals': '기본간호',
+            'clinical': '임상간호',
+            'process': '간호과정',
+        }
     }
 }
 
 RAW_SECTIONS = [
     {'id': 'reports',    'label': '📊 증권리포트',    'url': '/raw/reports'},
     {'id': 'medical',    'label': '🏥 의학서적·원본', 'url': '/raw/medical'},
+    {'id': 'nursing',    'label': '🩺 간호학·원본',   'url': '/raw/nursing'},
     {'id': 'techdigest', 'label': '📰 테크다이제스트', 'url': '/raw/techdigest'},
 ]
+
+# 위키 도메인(마크다운 페이지) 순서 — 트리·카운트에 함께 쓰인다.
+WIKI_DOMAINS = ['medical', 'finance', 'nursing']
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -91,7 +104,7 @@ def safe_raw_path(rel):
 
 def build_tree():
     tree = {}
-    for domain in ['medical', 'finance']:
+    for domain in WIKI_DOMAINS:
         domain_path = WIKI_DIR / domain
         if not domain_path.exists():
             continue
@@ -167,7 +180,7 @@ def render_md(content):
 
 def count_pages():
     counts = {}
-    for domain in ['medical', 'finance']:
+    for domain in WIKI_DOMAINS:
         domain_path = WIKI_DIR / domain
         counts[domain] = len(list(domain_path.rglob('*.md'))) if domain_path.exists() else 0
     return counts
@@ -190,6 +203,8 @@ def home():
                                      if d.is_dir() and not d.name.startswith('_')]) if reports_dir.exists() else 0
         textbooks = RAW_DIR / '의학서적'
         raw_counts['textbooks'] = len(list(textbooks.glob('*.chm')) + list(textbooks.glob('*.pdf'))) if textbooks.exists() else 0
+        nursing = RAW_DIR / '간호학'
+        raw_counts['nursing'] = len(list(nursing.glob('*.chm')) + list(nursing.glob('*.CHM')) + list(nursing.glob('*.pdf'))) if nursing.exists() else 0
         td = RAW_DIR / 'tech-digest'
         raw_counts['techdigest'] = len(list(td.glob('*.md'))) if td.exists() else 0
     return render_template('home.html', counts=counts, raw_counts=raw_counts,
@@ -294,6 +309,10 @@ def preview():
 
 DB_PATH    = DATA_DIR / 'books_index.db'
 BOOKS_DIR  = Path.home() / 'llm-wiki' / 'raw' / '의학서적'
+NURSING_BOOKS_DIR = Path.home() / 'llm-wiki' / 'raw' / '간호학'
+# 원서(교재) 카테고리 폴더. 책 검색·요약·PDF 는 모든 카테고리 폴더를 함께 탐색한다.
+# (인덱싱은 tools/build_book_index.py 가 같은 목록을 스캔해 하나의 FTS DB 에 넣는다.)
+BOOK_DIRS = [BOOKS_DIR, NURSING_BOOKS_DIR]
 SUMMARY_DIR = DATA_DIR / 'summaries'
 SUMMARY_DIR.mkdir(exist_ok=True)
 
@@ -313,14 +332,21 @@ def _init_summaries_table(conn):
 
 
 def find_chm_file(book_name: str):
-    for ext in ('.CHM', '.chm'):
-        p = BOOKS_DIR / (book_name + ext)
-        if p.exists():
-            return p
+    # 모든 카테고리 폴더(의학서적·간호학 …)에서 서적 파일을 찾는다.
+    for base in BOOK_DIRS:
+        if not base.exists():
+            continue
+        for ext in ('.CHM', '.chm'):
+            p = base / (book_name + ext)
+            if p.exists():
+                return p
     # 부분 일치 폴백
-    for p in BOOKS_DIR.iterdir():
-        if p.suffix.lower() == '.chm' and p.stem == book_name:
-            return p
+    for base in BOOK_DIRS:
+        if not base.exists():
+            continue
+        for p in base.iterdir():
+            if p.suffix.lower() == '.chm' and p.stem == book_name:
+                return p
     return None
 
 
@@ -1125,6 +1151,25 @@ def raw_medical():
                            textbooks=textbooks, excerpts=excerpts,
                            originals=originals,
                            active_slug='raw/medical', **base_ctx())
+
+
+@app.route('/raw/nursing')
+def raw_nursing():
+    nursing_dir = RAW_DIR / '간호학'
+
+    def file_info(p, base=RAW_DIR):
+        rel = str(p.relative_to(base))
+        return {'name': p.stem, 'filename': p.name, 'suffix': p.suffix.lower(),
+                'rel': rel, 'url': url_for('raw_file', p=rel)}
+
+    books = []
+    if nursing_dir.exists():
+        for f in sorted(nursing_dir.iterdir()):
+            if f.is_file() and f.suffix.lower() in ('.chm', '.pdf'):
+                books.append(file_info(f))
+
+    return render_template('raw_nursing.html', books=books,
+                           active_slug='raw/nursing', **base_ctx())
 
 
 # ── Raw: 테크다이제스트 ───────────────────────────────────────────────────────

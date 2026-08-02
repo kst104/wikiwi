@@ -9,7 +9,13 @@ from pathlib import Path
 BASE_DIR   = Path(__file__).parent.parent
 DATA_DIR   = BASE_DIR / 'data'
 DB_PATH    = DATA_DIR / 'books_index.db'
-BOOKS_DIR  = Path.home() / 'llm-wiki' / 'raw' / '의학서적'
+RAW_DIR    = Path.home() / 'llm-wiki' / 'raw'
+# 원서(교재) 카테고리 폴더 → 하나의 FTS DB 로 함께 색인한다.
+BOOK_DIRS  = {
+    '의학': RAW_DIR / '의학서적',
+    '간호': RAW_DIR / '간호학',
+}
+BOOKS_DIR  = BOOK_DIRS['의학']   # 하위 호환
 
 DATA_DIR.mkdir(exist_ok=True)
 
@@ -79,7 +85,7 @@ def index_chm(conn: sqlite3.Connection, chm_path: Path, verbose=True):
     return count
 
 
-def build_index(book_filter=None, verbose=True):
+def build_index(book_filter=None, category=None, verbose=True):
     conn = sqlite3.connect(str(DB_PATH))
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("""
@@ -87,9 +93,20 @@ def build_index(book_filter=None, verbose=True):
         USING fts5(book, chapter, content, tokenize='unicode61')
     """)
 
-    chm_files = sorted(
-        list(BOOKS_DIR.glob('*.CHM')) + list(BOOKS_DIR.glob('*.chm'))
-    )
+    dirs = BOOK_DIRS
+    if category:
+        dirs = {k: v for k, v in BOOK_DIRS.items() if category.lower() in k.lower()}
+
+    chm_files = []
+    for cat, d in dirs.items():
+        if not d.exists():
+            if verbose:
+                print(f"  (없음) {cat}: {d} — 건너뜀")
+            continue
+        found = sorted(list(d.glob('*.CHM')) + list(d.glob('*.chm')))
+        if verbose:
+            print(f"  {cat}: {len(found)}권 ({d})")
+        chm_files.extend(found)
 
     if book_filter:
         chm_files = [f for f in chm_files
@@ -121,6 +138,7 @@ def db_stats():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--book', help='특정 책 이름 필터 (부분 일치)')
+    parser.add_argument('--category', help="카테고리 필터 (예: '간호', '의학')")
     parser.add_argument('--stats', action='store_true', help='인덱스 현황만 출력')
     args = parser.parse_args()
 
@@ -133,4 +151,4 @@ if __name__ == '__main__':
         else:
             print("인덱스 없음")
     else:
-        build_index(book_filter=args.book)
+        build_index(book_filter=args.book, category=args.category)
