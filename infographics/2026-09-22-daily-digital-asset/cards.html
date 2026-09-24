@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Daily Digital Asset 카드</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131a30;
+    --panel2: #1a2340;
+    --line: #26304f;
+    --ink: #eef2ff;
+    --sub: #9aa5c4;
+    --up: #22d39a;
+    --down: #ff5c7a;
+    --neu: #f5b942;
+    --accent: #6c8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { word-break: keep-all; background: #05070e; font-family: 'Noto Sans KR', sans-serif; color: var(--ink); }
+  .num { font-family: 'JetBrains Mono', monospace; letter-spacing: -0.02em; }
+  .card {
+    width: 1080px; height: 1350px; margin: 40px auto; position: relative; overflow: hidden;
+    background:
+      radial-gradient(900px 600px at 100% 0%, rgba(108,140,255,.18), transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, rgba(34,211,154,.10), transparent 60%),
+      var(--bg);
+    padding: 64px 68px 56px; display: flex; flex-direction: column;
+  }
+  .top { display: flex; justify-content: space-between; align-items: center; font-size: 22px; color: var(--sub); font-weight: 500; }
+  .top .tag { display: flex; gap: 12px; align-items: center; }
+  .top .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--up); box-shadow: 0 0 14px var(--up); }
+  .top .pg { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--ink); }
+  .top .pg span { color: var(--sub); }
+  .kicker { margin-top: 44px; font-size: 26px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+  h1 { font-size: 64px; line-height: 1.18; font-weight: 900; letter-spacing: -0.03em; margin-top: 10px; }
+  h1 em { font-style: normal; color: var(--up); }
+  .lead { margin-top: 18px; font-size: 26px; line-height: 1.55; color: var(--sub); }
+  .body { flex: 1 0 auto; margin-top: 32px; display: flex; flex-direction: column; gap: 18px; }
+  .foot { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: 18px; color: var(--sub); }
+  .up { color: var(--up); } .down { color: var(--down); } .neu { color: var(--neu); }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 24px 32px; }
+  .ptitle { font-size: 22px; font-weight: 700; color: var(--sub); margin-bottom: 18px; display: flex; justify-content: space-between; }
+  .ptitle small { font-weight: 500; font-size: 18px; }
+
+  /* Card 1 */
+  .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .verdict .v { border-radius: 24px; padding: 22px 30px; background: linear-gradient(135deg, rgba(34,211,154,.22), rgba(34,211,154,.05)); border: 1px solid rgba(34,211,154,.45); }
+  .verdict .v b { display: block; font-size: 22px; color: var(--sub); font-weight: 500; }
+  .verdict .v strong { display: block; font-size: 50px; font-weight: 900; color: var(--up); margin-top: 2px; }
+  .signals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .sig { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 10px; text-align: center; }
+  .sig span { display: block; font-size: 20px; color: var(--sub); }
+  .sig b { display: inline-block; margin-top: 10px; font-size: 24px; font-weight: 900; padding: 6px 16px; border-radius: 999px; }
+  .sig b.up { background: rgba(34,211,154,.16); }
+  .sig b.neu { background: rgba(245,185,66,.16); }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 26px; }
+  .kpi .l { font-size: 20px; color: var(--sub); }
+  .kpi .v { font-size: 40px; font-weight: 800; margin-top: 4px; }
+  .kpi .s { font-size: 20px; margin-top: 2px; font-weight: 700; }
+
+  /* Tables */
+  .rows { display: flex; flex-direction: column; }
+  .row { display: grid; grid-template-columns: 1.3fr 1fr .8fr .8fr; align-items: center; padding: 11px 0; border-bottom: 1px dashed var(--line); font-size: 23px; }
+  .row:last-child { border-bottom: 0; }
+  .row .n { color: var(--ink); font-weight: 500; }
+  .row .c { text-align: right; font-weight: 700; }
+  .row.h { font-size: 17px; color: var(--sub); padding-top: 0; }
+  .row.h .c { font-weight: 500; }
+
+  /* Bars */
+  .bars { display: flex; flex-direction: column; gap: 9px; }
+  .bar { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 14px; font-size: 22px; }
+  .bar .track { position: relative; height: 34px; }
+  .bar .track::before { content: ""; position: absolute; left: 50%; top: -6px; bottom: -6px; width: 2px; background: var(--line); }
+  .bar .fill { position: absolute; top: 0; height: 34px; border-radius: 8px; }
+  .bar .fill.pos { left: 50%; background: linear-gradient(90deg, rgba(34,211,154,.55), var(--up)); }
+  .bar .fill.neg { right: 50%; background: linear-gradient(270deg, rgba(255,92,122,.55), var(--down)); }
+  .bar .lbl { position: absolute; top: 0; line-height: 34px; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 20px; white-space: nowrap; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .mini { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 22px; }
+  .mini:last-child { border-bottom: 0; }
+  .mini span { color: var(--sub); }
+  .mini b { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+  .mini i { font-style: normal; font-size: 17px; margin-left: 8px; }
+
+  /* Liquidation */
+  .liq { display: flex; height: 64px; border-radius: 14px; overflow: hidden; font-weight: 800; font-size: 22px; }
+  .liq div { display: flex; align-items: center; padding: 0 16px; }
+  .liq .l { width: 9%; min-width: 96px; font-size: 20px; background: var(--down); color: #1a0710; justify-content: center; }
+  .liq .s { flex: 1; background: var(--up); color: #032519; justify-content: space-between; }
+  .liq .s span:last-child { color: #0b3d2c; font-size: 19px; font-weight: 700; opacity: .8; }
+
+  /* Card 4 */
+  .view { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .view .col { border-radius: 22px; padding: 20px 24px; }
+  .view .pro { background: rgba(34,211,154,.08); border: 1px solid rgba(34,211,154,.35); }
+  .view .con { background: rgba(255,92,122,.07); border: 1px solid rgba(255,92,122,.35); }
+  .view h3 { font-size: 24px; font-weight: 900; margin-bottom: 12px; }
+  .view ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .view li { font-size: 20px; line-height: 1.4; padding-left: 20px; position: relative; color: #dfe5fb; }
+  .view li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .6; }
+  .news { display: flex; flex-direction: column; gap: 10px; }
+  .nw { display: grid; grid-template-columns: 76px 1fr; gap: 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 13px 20px; }
+  .nw .t { font-size: 16px; font-weight: 700; text-align: center; padding: 5px 0; border-radius: 8px; margin-top: 3px; }
+  .t.inst { background: rgba(108,140,255,.18); color: #a9bbff; }
+  .t.mac { background: rgba(245,185,66,.16); color: var(--neu); }
+  .t.tech { background: rgba(34,211,154,.15); color: var(--up); }
+  .t.reg { background: rgba(255,92,122,.15); color: #ff9aae; }
+  .nw b { display: block; font-size: 21px; font-weight: 700; line-height: 1.35; }
+  .nw p { font-size: 17px; color: var(--sub); margin-top: 2px; line-height: 1.4; }
+</style>
+</head>
+<body>
+
+<!-- ============ CARD 1 : TODAY'S SIGNAL ============ -->
+<section class="card" id="card1">
+  <div class="top">
+    <div class="tag"><i class="dot"></i>DAILY DIGITAL ASSET · 2026.09.22 (화)</div>
+    <div class="pg">01<span> / 04</span></div>
+  </div>
+  <div class="kicker">TODAY'S SIGNAL</div>
+  <h1>숏스퀴즈가 끌어올린<br>비트코인 <em>$86.4k</em></h1>
+  <p class="lead">나스닥 신고가 속 위험선호 회복, 비트코인 월초 대비 +10%.</p>
+
+  <div class="body">
+    <div class="verdict">
+      <div class="v"><b>단기 전망</b><strong>강세 ▲</strong></div>
+      <div class="v"><b>중기 전망</b><strong>강세 ▲</strong></div>
+    </div>
+
+    <div class="signals">
+      <div class="sig"><span>매크로</span><b class="neu">중립</b></div>
+      <div class="sig"><span>ETF 플로우</span><b class="up">강세</b></div>
+      <div class="sig"><span>파생</span><b class="up">강세</b></div>
+      <div class="sig"><span>온체인</span><b class="neu">중립</b></div>
+      <div class="sig"><span>규제</span><b class="up">강세</b></div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="l">비트코인 (BTC)</div><div class="v num">$86,431</div><div class="s up">전일 +6.52% · MTD +10.0%</div></div>
+      <div class="kpi"><div class="l">이더리움 (ETH)</div><div class="v num">$2,773</div><div class="s up">전일 +5.08% · MTD +13.7%</div></div>
+      <div class="kpi"><div class="l">24h 숏 청산</div><div class="v num">$557M</div><div class="s up">전체의 91% · 7일 평균 3.23배</div></div>
+      <div class="kpi"><div class="l">CME 베이시스</div><div class="v num">13.70%</div><div class="s neu">급등 · 만기 D-4로 과대 계상</div></div>
+      <div class="kpi"><div class="l">FedWatch 10월 인상 확률</div><div class="v num">56.5%</div><div class="s down">전월비 +47.7%p</div></div>
+      <div class="kpi"><div class="l">스트래티지 (MSTR)</div><div class="v num">$168.50</div><div class="s up">전일 +9.47% · MTD +26.8%</div></div>
+    </div>
+  </div>
+
+  <div class="foot"><span>자료: 유안타증권 리서치 Daily Digital Asset (9/22, 08:08 KST 마감)</span><span>투자 권유 아님</span></div>
+</section>
+
+<!-- ============ CARD 2 : MACRO & CROSS-ASSET ============ -->
+<section class="card" id="card2">
+  <div class="top">
+    <div class="tag"><i class="dot"></i>DAILY DIGITAL ASSET · 2026.09.22 (화)</div>
+    <div class="pg">02<span> / 04</span></div>
+  </div>
+  <div class="kicker">MACRO · CROSS-ASSET</div>
+  <h1>금리는 오르고 금은 소외,<br><em>코인주</em>가 날았다</h1>
+  <p class="lead">10년물 5%대·실질금리 상승에도 나스닥은 신고가. 금은 월 −2.1%로 밀려났다.</p>
+
+  <div class="body">
+    <div class="grid2">
+      <div class="panel">
+        <div class="ptitle">금리 · 통화 <small>현재 / 전일</small></div>
+        <div class="mini"><span>美 10년물</span><b>5.01% <i class="down">+7bp</i></b></div>
+        <div class="mini"><span>10년 실질(TIPS)</span><b>2.68% <i class="down">+7bp</i></b></div>
+        <div class="mini"><span>美 2년물</span><b>4.76% <i class="down">+9bp</i></b></div>
+        <div class="mini"><span>달러인덱스</span><b>100.42 <i class="up">+0.12%</i></b></div>
+        <div class="mini"><span>VIX</span><b>14.87 <i class="up">정상</i></b></div>
+      </div>
+      <div class="panel">
+        <div class="ptitle">원자재 · 증시 <small>현재 / MTD</small></div>
+        <div class="mini"><span>나스닥 100</span><b>30,482 <i class="up">+3.48%</i></b></div>
+        <div class="mini"><span>금</span><b>4,388.8 <i class="down">−2.07%</i></b></div>
+        <div class="mini"><span>WTI</span><b>91.93 <i class="up">+7.19%</i></b></div>
+        <div class="mini"><span>구리</span><b>6.79 <i class="up">+3.01%</i></b></div>
+        <div class="mini"><span>순유동성</span><b>$5.76T <i class="up">+59B</i></b></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle">코인 관련주 9월 수익률 (MTD) <small>9/21 종가 기준</small></div>
+      <div class="bars">
+        <!-- scale: 50% of track = 30% return -->
+        <div class="bar"><span>스트래티지</span><div class="track"><div class="fill pos" style="width:44.6%"></div><span class="lbl" style="left:calc(50% + 44.6% - 118px);color:#032519">+26.75%</span></div></div>
+        <div class="bar"><span>마라톤</span><div class="track"><div class="fill pos" style="width:38.9%"></div><span class="lbl up" style="left:calc(50% + 38.9% + 10px)">+23.31%</span></div></div>
+        <div class="bar"><span>로빈후드</span><div class="track"><div class="fill pos" style="width:29.4%"></div><span class="lbl up" style="left:calc(50% + 29.4% + 10px)">+17.64%</span></div></div>
+        <div class="bar"><span>비트마인</span><div class="track"><div class="fill pos" style="width:19.3%"></div><span class="lbl up" style="left:calc(50% + 19.3% + 10px)">+11.57%</span></div></div>
+        <div class="bar"><span>코인베이스</span><div class="track"><div class="fill pos" style="width:11.5%"></div><span class="lbl up" style="left:calc(50% + 11.5% + 10px)">+6.87%</span></div></div>
+        <div class="bar"><span>갤럭시</span><div class="track"><div class="fill pos" style="width:10%"></div><span class="lbl up" style="left:calc(50% + 10% + 10px)">+5.98%</span></div></div>
+        <div class="bar"><span>서클</span><div class="track"><div class="fill neg" style="width:1.9%"></div><span class="lbl down" style="right:calc(50% + 1.9% + 10px)">−1.11%</span></div></div>
+        <div class="bar"><span>메타플래닛</span><div class="track"><div class="fill neg" style="width:36.9%"></div><span class="lbl down" style="right:calc(50% + 36.9% + 10px)">−22.12%</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>자료: 유안타증권 리서치 (Yahoo Finance, FRED, CME)</span><span>투자 권유 아님</span></div>
+</section>
+
+<!-- ============ CARD 3 : FLOWS · DERIVATIVES · ON-CHAIN ============ -->
+<section class="card" id="card3">
+  <div class="top">
+    <div class="tag"><i class="dot"></i>DAILY DIGITAL ASSET · 2026.09.22 (화)</div>
+    <div class="pg">03<span> / 04</span></div>
+  </div>
+  <div class="kicker">FLOW · DERIVATIVES · ON-CHAIN</div>
+  <h1>강제 매수가 이끈 랠리,<br>하방은 <em>저평가권</em>이 지지</h1>
+
+  <div class="body">
+    <div class="panel">
+      <div class="ptitle">24시간 청산 규모 <small>숏스퀴즈 · 7일 평균 대비 3.23배</small></div>
+      <div class="liq">
+        <div class="l">롱 9%</div>
+        <div class="s"><span>숏 청산 $557.1M · 91%</span><span>롱 청산 $56.6M</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ptitle">현물 BTC ETF 9월 누적 순유입 <small>단위 $m · 9/18 기준</small></div>
+      <div class="bars">
+        <!-- scale: 50% track = 600 -->
+        <div class="bar"><span>IBIT</span><div class="track"><div class="fill pos" style="width:46.1%"></div><span class="lbl" style="left:calc(50% + 46.1% - 90px);color:#032519">+553.7</span></div></div>
+        <div class="bar"><span>기타(BITB 등)</span><div class="track"><div class="fill pos" style="width:10%"></div><span class="lbl up" style="left:calc(50% + 10% + 10px)">+120.4</span></div></div>
+        <div class="bar"><span>FBTC</span><div class="track"><div class="fill pos" style="width:9.8%"></div><span class="lbl up" style="left:calc(50% + 9.8% + 10px)">+117.1</span></div></div>
+        <div class="bar"><span>ARKB</span><div class="track"><div class="fill neg" style="width:19.9%"></div><span class="lbl down" style="right:calc(50% + 19.9% + 10px)">−238.4</span></div></div>
+        <div class="bar"><span>GBTC</span><div class="track"><div class="fill neg" style="width:20%"></div><span class="lbl down" style="right:calc(50% + 20% + 10px)">−239.4</span></div></div>
+        <div class="bar"><span><b>합계</b></span><div class="track"><div class="fill pos" style="width:26.1%"></div><span class="lbl up" style="left:calc(50% + 26.1% + 10px)">+313.4</span></div></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="ptitle">온체인 체력</div>
+        <div class="mini"><span>MVRV-Z</span><b>0.95 <i class="up">저평가권</i></b></div>
+        <div class="mini"><span>NUPL</span><b>0.34 <i class="neu">낙관</i></b></div>
+        <div class="mini"><span>LTH 전일</span><b>+4,405 <i class="up">매집</i></b></div>
+        <div class="mini"><span>거래소 월 순유입</span><b>+17,948 <i class="down">공급</i></b></div>
+      </div>
+      <div class="panel">
+        <div class="ptitle">파생 · 프리미엄</div>
+        <div class="mini"><span>펀딩비(8h)</span><b>+0.01% <i class="neu">중립</i></b></div>
+        <div class="mini"><span>풋콜비율</span><b>0.53 <i class="up">콜 우위</i></b></div>
+        <div class="mini"><span>맥스페인</span><b>75,000 <i class="neu">D-4</i></b></div>
+        <div class="mini"><span>김치프리미엄</span><b>−1.64% <i class="down">역프</i></b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot"><span>자료: 유안타증권 리서치 (Farside, Coinglass, Glassnode, Deribit)</span><span>투자 권유 아님</span></div>
+</section>
+
+<!-- ============ CARD 4 : VIEW & NEWS ============ -->
+<section class="card" id="card4">
+  <div class="top">
+    <div class="tag"><i class="dot"></i>DAILY DIGITAL ASSET · 2026.09.22 (화)</div>
+    <div class="pg">04<span> / 04</span></div>
+  </div>
+  <div class="kicker">ANALYST VIEW · NEWS</div>
+  <h1>상승의 질은 이중적,<br>그래도 <em>강세 유지</em></h1>
+
+  <div class="body" style="margin-top:28px;gap:18px">
+    <div class="view">
+      <div class="col pro">
+        <h3 class="up">▲ 강세 근거</h3>
+        <ul class="up">
+          <li>금을 크게 앞서며 위험자산 + 가치저장 성격 동시 부각</li>
+          <li>50주 이평 10개월 만에 회복, 약세장 종료 기대</li>
+          <li>장기 보유자 매집 전환, MVRV-Z 0.95가 하방 지지</li>
+        </ul>
+      </div>
+      <div class="col con">
+        <h3 class="down">▼ 경계 요인</h3>
+        <ul class="down">
+          <li>촉매가 숏스퀴즈발 강제 매수</li>
+          <li>코인 기준 미결제약정 정체, 신규 레버리지 확신 약함</li>
+          <li>거래소 순유입 지속, 단기 되돌림 위험</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="news">
+      <div class="nw"><span class="t inst">기관</span><div><b>구글·애플, 스테이블코인·토큰화 인재 채용</b><p>토큰화가 주류 결제 생태계로 확산되는 신호</p></div></div>
+      <div class="nw"><span class="t inst">기관</span><div><b>ECB, 토큰화 자산 도매결제 플랫폼 ‘폰테스’ 가동</b><p>민간 스테이블코인(USDT·USDC) 의존 축소 포석</p></div></div>
+      <div class="nw"><span class="t inst">기관</span><div><b>하나은행, 유로클리어 블록체인으로 韓 첫 디지털 채권</b><p>1억 달러 발행, 당일(T+0) 결제 구현</p></div></div>
+      <div class="nw"><span class="t tech">기술</span><div><b>니어(NEAR), 지캐시 크로스체인 스왑 급증에 23%↑</b><p>니어 경유 ZEC 거래량 한 주 새 6배, 알트 로테이션 신호</p></div></div>
+      <div class="nw"><span class="t reg">규제</span><div><b>클래리티법 무산, 은행·두바이 등 역외 허브 수혜</b><p>규제는 SEC·CFTC 손에 남아</p></div></div>
+      <div class="nw"><span class="t reg">보안</span><div><b>北 해커, 리크루터 사칭해 3만 대 감염·1,070만 달러 탈취</b><p>크립토·AI 기업 채용담당 사칭, 지갑 7천여 개 침해</p></div></div>
+    </div>
+  </div>
+
+  <div class="foot"><span>자료: 유안타증권 리서치 (CoinDesk, Cointelegraph)</span><span>투자 권유 아님</span></div>
+</section>
+
+</body>
+</html>
