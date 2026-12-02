@@ -21,6 +21,11 @@
     <button onclick="setView('summary')" id="btn-summary" class="vbtn active">📝 요약</button>
     <button onclick="setView('split')"   id="btn-split"   class="vbtn">◫ 나란히</button>
     <button onclick="setView('pdf')"     id="btn-pdf"     class="vbtn" style="display:none">📄 PDF만</button>
+    <button onclick="openFullChapterPdf(this)" title="원본 교재 챕터 전문을 PDF로 (요약 아님)" style="
+      padding:6px 14px;border-radius:6px;border:1.5px solid var(--medical);
+      background:var(--surface);color:var(--medical);font-size:0.82rem;font-weight:700;
+      cursor:pointer;font-family:var(--font)
+    ">📄 전체 챕터 PDF</button>
     <a id="pdf-dl" href="#" target="_blank" style="
       margin-left:auto;padding:6px 14px;border-radius:6px;
       background:var(--medical-tint);color:var(--medical);font-size:0.82rem;font-weight:700;
@@ -73,6 +78,36 @@
   <div style="width:280px;height:4px;background:var(--hairline);border-radius:2px;overflow:hidden">
     <div id="progress-bar" style="height:100%;width:5%;background:linear-gradient(90deg,var(--medical),#64b3fa);border-radius:2px;transition:width 0.4s ease"></div>
   </div>
+</div>
+
+<!-- ── 선택 화면: 요약 텍스트를 화면에 띄우지 않고 PDF 보기 옵션 제공 ── -->
+<div id="choose-state" style="
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;gap:20px;text-align:center;padding:24px
+">
+  <div style="font-size:2.2rem">📄</div>
+  <div>
+    <div style="font-size:1.15rem;font-weight:800;color:var(--ink);margin-bottom:6px">AI 요약이 준비되었습니다</div>
+    <div id="choose-sub" style="font-size:0.9rem;color:var(--dim-mid)">요약은 화면에 표시하지 않습니다 · 아래에서 PDF로 보세요</div>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:560px">
+    <button id="choose-view-pdf" onclick="setView('pdf')" style="
+      padding:12px 22px;border-radius:10px;border:none;background:var(--medical);color:#fff;
+      font-size:0.95rem;font-weight:800;cursor:pointer;font-family:var(--font)
+    ">📄 요약 PDF 보기</button>
+    <a id="choose-dl" href="#" target="_blank" style="
+      padding:12px 22px;border-radius:10px;border:1.5px solid var(--medical);
+      background:var(--surface);color:var(--medical);font-size:0.95rem;font-weight:800;
+      text-decoration:none;display:inline-flex;align-items:center
+    ">⬇ 요약 PDF 다운로드</a>
+    <button onclick="openFullChapterPdf(this)" style="
+      padding:12px 22px;border-radius:10px;border:1.5px solid var(--ink-soft);
+      background:var(--surface);color:var(--ink-soft);font-size:0.95rem;font-weight:800;
+      cursor:pointer;font-family:var(--font)
+    ">📄 전체 챕터 PDF 보기</button>
+  </div>
+  <div id="choose-fallback" style="font-size:0.82rem;color:var(--dim-2)"></div>
+  <span id="cache-badge3" style="font-size:0.78rem;color:var(--dim-2)"></span>
 </div>
 
 <!-- ── 요약 단독 뷰 (일반 flow) ─────────────────────────────── -->
@@ -168,8 +203,7 @@
     display:flex;align-items:center;gap:10px;padding:8px 16px;
     background:var(--surface);border-bottom:1px solid var(--hairline-strong);height:48px;flex-shrink:0;
   ">
-    <button onclick="setView('split')" class="vbtn">← 나란히</button>
-    <button onclick="setView('summary')" class="vbtn">📝 요약만</button>
+    <button onclick="showChooser()" class="vbtn">← 선택으로</button>
     <button onclick="openExtraPdf('prevention', this)" style="
       padding:5px 10px;border-radius:6px;border:1.5px solid var(--finance);
       background:var(--finance-tint);color:var(--finance);font-size:0.78rem;font-weight:700;
@@ -213,6 +247,8 @@ function setView(v) {
 
   // 모든 패널 숨기기
   document.getElementById('loading-state').style.display  = 'none';
+  const chooseEl = document.getElementById('choose-state');
+  if (chooseEl) chooseEl.style.display = 'none';
   document.getElementById('panel-summary').style.display  = 'none';
   document.getElementById('normal-header').style.display  = 'block';
   document.getElementById('split-root').style.display     = 'none';
@@ -240,15 +276,16 @@ function setView(v) {
 // ── 완료 후 결과 렌더링 ───────────────────────────────────────
 function renderResult(data) {
   const html = data.html;
+  // 요약 HTML은 화면에 바로 띄우지 않는다. 폴백(텍스트로 보기)용으로만 채워둠.
   document.getElementById('panel-summary').innerHTML = html;
   document.getElementById('split-left').innerHTML    = html;
 
   pdfUrl = data.pdf_url;
 
-  // 다운로드 링크
-  ['pdf-dl','pdf-dl2','pdf-dl3'].forEach(id => {
+  // 다운로드 링크 (선택 화면 + 각 뷰 툴바)
+  ['pdf-dl','pdf-dl2','pdf-dl3','choose-dl'].forEach(id => {
     const el = document.getElementById(id);
-    if (pdfUrl) { el.href = pdfUrl; el.style.display = ''; }
+    if (el && pdfUrl) { el.href = pdfUrl; el.style.display = (id === 'choose-dl' ? 'inline-flex' : ''); }
   });
 
   if (pdfUrl) {
@@ -260,16 +297,45 @@ function renderResult(data) {
   const badge = data.cached
     ? `✅ 캐시 · ${data.created_at.slice(0,10)}`
     : '✨ 방금 생성됨';
-  ['cache-badge','cache-badge2'].forEach(id => {
+  ['cache-badge','cache-badge2','cache-badge3'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.textContent = badge; el.style.display = ''; }
   });
 
-  document.getElementById('view-btns').style.display = 'flex';
   if (window.hljs) hljs.highlightAll();
 
-  // PDF 있으면 나란히 보기, 없으면 요약만
-  setView(pdfUrl ? 'split' : 'summary');
+  // 요약 텍스트를 화면에 렌더링하지 않고, PDF 보기 옵션(선택 화면)을 먼저 보여준다.
+  showChooser();
+}
+
+// 선택 화면 표시: 요약 PDF 보기 / 다운로드 / 전체 챕터 PDF
+function showChooser() {
+  document.getElementById('loading-state').style.display = 'none';
+  document.getElementById('normal-header').style.display = 'block';
+  document.getElementById('panel-summary').style.display = 'none';
+  document.getElementById('split-root').style.display    = 'none';
+  document.getElementById('pdf-root').style.display      = 'none';
+  document.getElementById('view-btns').style.display     = 'none';
+
+  const viewBtn = document.getElementById('choose-view-pdf');
+  const dlBtn   = document.getElementById('choose-dl');
+  const sub     = document.getElementById('choose-sub');
+  const fb      = document.getElementById('choose-fallback');
+
+  if (pdfUrl) {
+    viewBtn.style.display = '';
+    dlBtn.style.display   = 'inline-flex';
+    sub.textContent = '요약은 화면에 표시하지 않습니다 · 아래에서 PDF로 보세요';
+    fb.innerHTML = '';
+  } else {
+    // PDF 생성 실패 시: 요약 PDF 보기/다운로드는 숨기고 텍스트 폴백만 제공
+    viewBtn.style.display = 'none';
+    dlBtn.style.display   = 'none';
+    sub.textContent = '요약 PDF를 생성하지 못했습니다.';
+    fb.innerHTML = '<a href="#" onclick="setView(\'summary\');return false;" ' +
+      'style="color:var(--medical);text-decoration:underline">그래도 텍스트로 보기</a>';
+  }
+  document.getElementById('choose-state').style.display = 'flex';
 }
 
 // ── 예방안내 / 체크리스트 PDF (클릭 시 생성+새 탭에서 열기, 인쇄 가능) ──
@@ -288,6 +354,16 @@ async function openExtraPdf(kind, btn) {
     btn.disabled = false;
     btn.textContent = original;
   }
+}
+
+// ── 전체 챕터 PDF (원본 전문, 요약과 별개) — 새 탭에서 열기 ──
+function openFullChapterPdf(btn) {
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ 생성 중…';
+  // 서버가 생성/캐시 후 PDF를 바로 스트리밍하므로 새 탭으로 이동만 하면 됨
+  window.open(`/books/fullpdf?book=${encodeURIComponent(BOOK)}&chapter=${encodeURIComponent(CHAPTER)}`, '_blank');
+  setTimeout(() => { btn.disabled = false; btn.textContent = original; }, 2000);
 }
 
 // ── 프로그레스 바 ─────────────────────────────────────────────
