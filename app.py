@@ -12,6 +12,7 @@ import requests
 from markdown.extensions import tables, fenced_code, codehilite, toc
 
 import pdf_clinical_template as clinical_pdf
+from er_chat import register_er_chat
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('WIKITREE_SECRET_KEY', 'local-development-key')
@@ -1229,6 +1230,10 @@ def not_found(e):
     return render_template('home.html', counts={}, raw_counts={},
                            error='페이지를 찾을 수 없습니다.',
                            active_slug='', **base_ctx()), 404
+
+
+# ── 응급실 퇴원환자 챗봇 (1인 1토큰 · red-flag 가드레일) ───────────────────────
+register_er_chat(app, llm_complete, DATA_DIR)
 
 
 if __name__ == '__main__':
