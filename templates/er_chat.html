@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>응급실 퇴원 안내 도우미</title>
+<style>
+  :root { --blue:#0077cc; --red:#d33; --bg:#f6f8fa; --line:#e2e6ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background:var(--bg); color:#1a1a1a; }
+  header { background:var(--blue); color:#fff; padding:14px 16px; }
+  header h1 { font-size:17px; margin:0; }
+  header p { margin:4px 0 0; font-size:12px; opacity:.9; }
+  .wrap { max-width:680px; margin:0 auto; padding:0 12px 120px; }
+  .er119 { background:#fff4f4; border:1px solid #f3c2c2; color:#a00; border-radius:10px;
+           padding:10px 12px; margin:12px 0; font-size:13px; font-weight:600; }
+  .er119 a { color:#a00; }
+  .disclaimer { font-size:12px; color:#667; margin:10px 2px; line-height:1.5; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:12px; }
+  .card h2 { font-size:15px; margin:0 0 8px; }
+  label.ck { display:flex; gap:8px; align-items:flex-start; font-size:14px; line-height:1.5; }
+  button { font:inherit; border:0; border-radius:10px; padding:11px 14px; background:var(--blue);
+           color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { background:#9bbfd8; cursor:default; }
+  #chat { margin-top:12px; display:flex; flex-direction:column; gap:10px; }
+  .msg { padding:10px 13px; border-radius:14px; max-width:85%; white-space:pre-wrap; line-height:1.55; font-size:14px; }
+  .me  { align-self:flex-end; background:var(--blue); color:#fff; border-bottom-right-radius:4px; }
+  .bot { align-self:flex-start; background:#fff; border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .bot.flag { border-color:#f3c2c2; background:#fff6f6; }
+  .flagline { color:var(--red); font-weight:700; }
+  .inbar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
+           padding:10px 12px; }
+  .inbar .row { max-width:680px; margin:0 auto; display:flex; gap:8px; }
+  .inbar textarea { flex:1; resize:none; border:1px solid var(--line); border-radius:10px; padding:10px;
+                    font:inherit; font-size:15px; max-height:120px; }
+  .muted { color:#889; font-size:12px; text-align:center; margin-top:8px; }
+  .invalid { background:#fff; border:1px solid var(--line); border-radius:12px; padding:24px 16px;
+             text-align:center; color:#a00; margin-top:24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏥 응급실 퇴원 안내 도우미</h1>
+  <p>오늘 응급실 진료 내용에 대해 궁금한 점을 물어보세요.</p>
+</header>
+
+<div class="wrap">
+  <div class="er119">🚑 가슴 통증·호흡곤란·의식저하·심한 출혈 등 응급 증상이면 지금 바로
+    <a href="tel:119">119</a> 또는 응급실로 다시 오세요. 챗봇 답을 기다리지 마세요.</div>
+
+{% if invalid %}
+  <div class="invalid">{{ invalid }}</div>
+{% else %}
+
+  <!-- 동의 게이트 -->
+  <div class="card" id="consentCard" style="{{ 'display:none' if consented else '' }}">
+    <h2>이용 동의</h2>
+    <p style="font-size:13px;color:#556;line-height:1.6">
+      이 도우미는 환자분의 응급실 진료 기록(건강정보)을 바탕으로 질문에 답하기 위해
+      해당 내용을 AI 서비스로 전송·처리합니다. 참고용 안내이며 진단·처방을 대신하지 않습니다.
+    </p>
+    <label class="ck"><input type="checkbox" id="agree">
+      <span>개인 건강정보 이용 및 AI 처리에 동의합니다.</span></label>
+    <p style="margin:14px 0 0"><button id="startBtn" disabled>동의하고 시작</button></p>
+  </div>
+
+  <!-- 챗봇 -->
+  <div id="chatArea" style="{{ '' if consented else 'display:none' }}">
+    <div id="chat">
+      <div class="msg bot">안녕하세요. 오늘 응급실 진료 내용 중 궁금한 점을 물어보세요.
+예) "받은 약은 언제까지 먹어요?", "실밥은 언제 풀어요?", "어떤 증상이면 다시 와야 해요?"</div>
+    </div>
+    <p class="disclaimer">{{ disclaimer }}</p>
+  </div>
+
+  <div class="inbar" id="inbar" style="{{ '' if consented else 'display:none' }}">
+    <div class="row">
+      <textarea id="q" rows="1" placeholder="궁금한 점을 입력하세요"></textarea>
+      <button id="send">전송</button>
+    </div>
+    <div class="muted">응급 상황에는 사용하지 마세요 · 119</div>
+  </div>
+
+{% endif %}
+</div>
+
+<script>
+const TOKEN = {{ token|tojson }};
+const chat = document.getElementById('chat');
+
+function add(role, text, flag) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (role === 'me' ? 'me' : 'bot') + (flag ? ' flag' : '');
+  d.textContent = text;
+  chat.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+  return d;
+}
+
+// 동의 게이트
+const agree = document.getElementById('agree');
+const startBtn = document.getElementById('startBtn');
+if (agree) {
+  agree.addEventListener('change', () => startBtn.disabled = !agree.checked);
+  startBtn.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    try {
+      const r = await fetch(`/er/chat/${TOKEN}/consent`, {method:'POST'});
+      if (!r.ok) throw 0;
+      document.getElementById('consentCard').style.display = 'none';
+      document.getElementById('chatArea').style.display = '';
+      document.getElementById('inbar').style.display = '';
+    } catch { alert('동의 처리 중 오류가 발생했습니다.'); startBtn.disabled = false; }
+  });
+}
+
+// 질문 전송
+const q = document.getElementById('q');
+const send = document.getElementById('send');
+async function ask() {
+  const text = (q.value || '').trim();
+  if (!text) return;
+  q.value = ''; q.style.height = 'auto';
+  add('me', text);
+  send.disabled = true;
+  const waiting = add('bot', '…');
+  try {
+    const r = await fetch(`/er/chat/${TOKEN}/ask`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({question: text})
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      waiting.textContent = data.error === 'consent_required'
+        ? '먼저 이용 동의가 필요합니다.' : ('오류: ' + (data.error || '알 수 없음'));
+      waiting.classList.add('flag');
+    } else {
+      waiting.textContent = data.answer;
+      if (data.red_flag) waiting.classList.add('flag');
+    }
+  } catch {
+    waiting.textContent = '네트워크 오류가 발생했습니다. 잠시 후 다시 시도하세요.';
+  } finally {
+    send.disabled = false;
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+}
+if (send) {
+  send.addEventListener('click', ask);
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); }
+  });
+  q.addEventListener('input', () => { q.style.height='auto'; q.style.height=q.scrollHeight+'px'; });
+}
+</script>
+</body>
+</html>
