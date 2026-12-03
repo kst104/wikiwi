@@ -19,7 +19,20 @@ from urllib.parse import unquote
 BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / 'data'
 DB_PATH = DATA_DIR / 'books_index.db'
-BOOKS_DIR = Path.home() / 'llm-wiki' / 'raw' / '의학서적'
+RAW_DIR = Path.home() / 'llm-wiki' / 'raw'
+# 서적 CHM 을 찾을 카테고리 폴더(의학서적·간호학 …)
+BOOK_DIRS = [RAW_DIR / '의학서적', RAW_DIR / '간호학']
+
+
+def find_chm_for_book(book: str) -> Path | None:
+    for base in BOOK_DIRS:
+        if not base.exists():
+            continue
+        for ext in ('.CHM', '.chm'):
+            p = base / (book + ext)
+            if p.exists():
+                return p
+    return None
 
 NAME_LOCAL_RE = re.compile(
     r'<param\s+name="Name"\s+value="([^"]*)"\s*/?>\s*'
@@ -90,12 +103,7 @@ def main():
     print(f"인덱싱된 서적 {len(books)}권")
 
     for book in books:
-        chm_path = None
-        for ext in ('.CHM', '.chm'):
-            p = BOOKS_DIR / (book + ext)
-            if p.exists():
-                chm_path = p
-                break
+        chm_path = find_chm_for_book(book)
         if not chm_path:
             print(f"  ⚠️  {book} — CHM 파일을 찾을 수 없어 건너뜀")
             continue
